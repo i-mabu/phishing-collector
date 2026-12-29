@@ -588,6 +588,40 @@ def collect_certstream(options: Options) -> tuple[int, list[Record], str]:
     return total, records, note
 
 
+# 💡 ドメイン一覧形式の公開フィードを汎用に取り込む
+DOMAIN_FEEDS = {
+    "phishingarmy": ("https://phishing.army/download/phishing_army_blocklist.txt",
+                     "Phishing Army コミュニティ集約ドメイン一覧"),
+    "certpl": ("https://hole.cert.pl/domains/domains.txt",
+               "CERT Polska 危険ドメイン一覧"),
+    "phishingdb_domains": ("https://phish.co.za/latest/phishing-domains-ACTIVE.txt",
+                           "Phishing.Database ACTIVEドメイン一覧"),
+    "dandelion": ("https://raw.githubusercontent.com/DandelionSprout/adfilt/master/"
+                  "Alternate%20versions%20Anti-Malware%20List/AntiMalwareDomains.txt",
+                  "Dandelion Sprout Anti-Malwareドメイン一覧"),
+    "hagezi_tif": ("https://raw.githubusercontent.com/hagezi/dns-blocklists/main/"
+                   "wildcard/tif-onlydomains.txt",
+                   "HaGeZi Threat Intelligence Feedsドメイン一覧"),
+}
+
+
+def make_domain_feed_collector(source: str, url: str, note: str):
+    def collect(options: Options) -> tuple[int, list[Record], str]:
+        text = fetch_text(url, options.timeout)
+        lines = []
+        for line in text.splitlines():
+            value = line.strip().lstrip("\ufeff")
+            if not value or value.startswith(("#", "!", ";")):
+                continue
+            value = value.split()[0].removeprefix("*.").rstrip(".")
+            if "." in value and "/" not in value:
+                lines.append(value)
+        records = [r for r in (make_record(f"https://{d}/", source, options)
+                               for d in lines) if r]
+        return len(lines), records, note
+    return collect
+
+
 SOURCE_COLLECTORS = {
     "openphish": collect_openphish,
     "phishingdb": collect_phishing_database,
@@ -596,6 +630,8 @@ SOURCE_COLLECTORS = {
     "certstream": collect_certstream,
     "urlhaus": collect_urlhaus,
     "phishstats": collect_phishstats,
+    **{name: make_domain_feed_collector(name, url, note)
+       for name, (url, note) in DOMAIN_FEEDS.items()},
 }
 DEFAULT_SOURCES = ("openphish", "phishingdb", "urlscan")
 

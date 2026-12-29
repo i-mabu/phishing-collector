@@ -161,6 +161,14 @@ addition to the target numbers above. Each number has its own analysis
 page at `detail/no/<number>.html`, linked from the lists and indexed in
 the searchable number index.
 
+## Original kit code analysis
+
+`analyze_kits.py` fetches abusive pages statically only (no JavaScript
+execution, size cap, no credentials/cookies, raw code never stored or
+published) and extracts structural indicators: input fields, exfiltration
+channels, obfuscation, anti-analysis, CAPTCHA reuse, and redirects.
+`kits.html` presents the original analysis findings.
+
 ## Tests
 
 ```bash

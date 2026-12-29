@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Original kit code analysis (`kits.html`) from static-only fetching
+  with safeguards: no JS execution, size cap, no credentials, raw code
+  never stored or published, hashes and structural indicators only.
+
 ## [0.6.0] - 2026-12-29
 
 ### Added

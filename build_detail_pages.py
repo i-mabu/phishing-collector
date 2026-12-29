@@ -19,6 +19,7 @@ from build_site import CATEGORY_LABELS_INFRA, PATTERN_LABELS, bar_list, slugify
 from collect_pages_dev_abuse import defang
 from collect_phishing_worldwide import category_label
 from guide_page import guide_body
+from kits_page import kits_body
 from methods_page import methods_body
 from list_pages import pages_project_body, telephone_body, url_record_body
 from numbering import Numbering
@@ -78,7 +79,8 @@ def page(title: str, body: str, generated_at: str, depth: int = 2) -> str:
 <a href="{prefix}analysis.html">自己分析レポート</a>
 <a href="{prefix}methods.html">全手法の解説・構造分析</a>
 <a href="{prefix}guide.html">ガイド</a>
-<a href="{prefix}social.html">ソーシャル悪用集計</a></header>
+<a href="{prefix}social.html">ソーシャル悪用集計</a>
+<a href="{prefix}kits.html">独自コード分析</a></header>
 <main>{body}</main>
 <footer>掲載URLはすべてdefang済みです。分類・スコアは自動推定で誤検出を含みます。
 生成: {generated_at}</footer></body></html>"""
@@ -538,6 +540,10 @@ def main() -> int:
         page("全手法の解説と実取得構造分析",
              methods_body(connection, BASE_DIR / "data/structure.json",
                           generated_at),
+             generated_at, depth=0), encoding="utf-8")
+    (args.out / "kits.html").write_text(
+        page("独自コード分析結果",
+             kits_body(BASE_DIR / "data/kits.json"),
              generated_at, depth=0), encoding="utf-8")
     (args.out / "guide.html").write_text(
         page("ガイド", guide_body(), generated_at, depth=0), encoding="utf-8")

@@ -15,10 +15,12 @@ class SplitHostTest(unittest.TestCase):
     def test_platform(self):
         self.assertEqual(
             worldwide.split_host("evil-login.pages.dev"),
-            ("pages.dev", "dev", "Cloudflare Pages", "evil-login"))
+            ("evil-login.pages.dev", "dev", "Cloudflare Pages", "evil-login"))
 
     def test_preview_deployment(self):
-        self.assertEqual(worldwide.split_host("a1b2c3d4.myproj.pages.dev")[3], "myproj")
+        domain, _tld, _platform, site = worldwide.split_host(
+            "a1b2c3d4.myproj.pages.dev")
+        self.assertEqual((domain, site), ("myproj.pages.dev", "myproj"))
 
     def test_country_second_level(self):
         self.assertEqual(

@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Social media identifier aggregation (`social.html`) for Discord,
+  Twitter/X, Telegram, Instagram, Facebook, YouTube, Steam, WhatsApp,
+  TikTok, and Reddit, preferring immutable IDs and labeling mutable
+  handles, with per-identifier numbered self-analysis pages.
+
+### Added
+
+- Stable numbering for every target (BR/PL/TLD/CAT/PAT/DOM/SRC/ASN/CTY/
+  INF/REG/PH prefixes) with a persistent registry, per-number
+  self-analysis pages at `detail/no/<number>.html`, and a searchable
+  number index.
+
 ## [0.4.0] - 2026-12-29
 
 ### Added

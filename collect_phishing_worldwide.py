@@ -397,6 +397,11 @@ def collect_urlscan(options: Options) -> tuple[int, list[Record], str]:
             f"task.source:certstream-suspicious AND date:>now-{options.days}d",
             f"task.tags:smishing AND date:>now-{options.days}d",
             f"task.tags:tech-support-scam AND date:>now-{options.days}d",
+            f"task.tags:facebook AND date:>now-{options.days}d",
+            f"task.tags:telegram AND date:>now-{options.days}d",
+            f"task.tags:youtube AND date:>now-{options.days}d",
+            f"task.tags:discord AND date:>now-{options.days}d",
+            f"task.tags:instagram AND date:>now-{options.days}d",
         ]
     fetched = 0
     records: list[Record] = []

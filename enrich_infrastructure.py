@@ -285,7 +285,9 @@ def enrich_ip(connection, asn_db, tor_exits, bad_asns, ip, now):
     if tor_exit and "tor_exit" not in categories:
         categories.insert(0, "tor_exit")
     connection.execute(
-        "INSERT OR REPLACE INTO ip_intel VALUES (?,?,?,?,?,?,?)",
+        "INSERT OR REPLACE INTO ip_intel "
+        "(ip, asn, org, country, categories, tor_exit, checked_at) "
+        "VALUES (?,?,?,?,?,?,?)",
         (ip, asn, org, country, ",".join(categories), tor_exit, now))
 
 
@@ -350,7 +352,9 @@ def main() -> int:
                 result = future.result()
                 results.append(result)
                 connection.execute(
-                    "INSERT OR REPLACE INTO domain_intel VALUES (?,?,?,?,?,?,?)",
+                    "INSERT OR REPLACE INTO domain_intel "
+                    "(domain, ip, has_mx, mx_hosts, spf, dmarc, checked_at) "
+                    "VALUES (?,?,?,?,?,?,?)",
                     (result["domain"], result["ip"], result["has_mx"],
                      result["mx_hosts"], result["spf"], result["dmarc"], now))
                 if result["ip"]:

@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Infrastructure enrichment INSERT now names columns explicitly, so it
+  no longer fails after RDAP columns were added to `domain_intel`.
+
 ## [0.5.0] - 2026-12-29
 
 ### Added

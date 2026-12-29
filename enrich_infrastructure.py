@@ -31,6 +31,7 @@ USER_AGENT = "phishing-collector/0.3 (+https://github.com/i-mabu/phishing-collec
 SOURCES = {
     "ip2asn": ("https://iptoasn.com/data/ip2asn-v4.tsv.gz", 7 * 24 * 3600),
     "tor_exits": ("https://check.torproject.org/torbulkexitlist", 3600),
+    "rdap_bootstrap": ("https://data.iana.org/rdap/dns.json", 7 * 24 * 3600),
     "bad_asn": (
         "https://raw.githubusercontent.com/bountyyfi/bad-asn-list/main/all.txt",
         7 * 24 * 3600),
@@ -215,6 +216,54 @@ def check_domain(domain: str) -> dict:
     }
 
 
+
+# 📌 RDAP照会（登録事業者・作成日・有効期限・ステータス）
+def rdap_servers(bootstrap_bytes: bytes) -> dict[str, str]:
+    payload = json.loads(bootstrap_bytes)
+    servers = {}
+    for tlds, urls in payload.get("services", []):
+        if not urls:
+            continue
+        for tld in tlds:
+            servers[tld.lower()] = urls[0]
+    return servers
+
+
+def parse_rdap(payload: dict) -> dict:
+    registrar = ""
+    for entity in payload.get("entities", []):
+        if "registrar" in entity.get("roles", []):
+            for item in entity.get("vcardArray", [None, []])[1]:
+                if item and item[0] == "fn":
+                    registrar = str(item[3])
+    events = {event.get("eventAction"): event.get("eventDate", "")
+              for event in payload.get("events", [])}
+    return {
+        "registrar": registrar,
+        "domain_created": events.get("registration", "")[:10],
+        "domain_expires": events.get("expiration", "")[:10],
+        "domain_status": ",".join(payload.get("status", [])),
+    }
+
+
+def rdap_lookup(domain: str, servers: dict[str, str]) -> dict:
+    tld = domain.rsplit(".", 1)[-1].lower()
+    base = servers.get(tld)
+    empty = {"registrar": "", "domain_created": "",
+             "domain_expires": "", "domain_status": ""}
+    if not base:
+        return empty
+    url = base.rstrip("/") + "/domain/" + urllib.parse.quote(domain)
+    request = urllib.request.Request(
+        url, headers={"Accept": "application/rdap+json",
+                      "User-Agent": USER_AGENT})
+    try:
+        with urllib.request.urlopen(request, timeout=10) as response:
+            return parse_rdap(json.loads(response.read()))
+    except Exception:
+        return empty
+
+
 # 📌 DBへの付与
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS ip_intel (
@@ -248,6 +297,8 @@ def main() -> int:
                         default=BASE_DIR / "data/cache")
     parser.add_argument("--domain-limit", type=int, default=3000,
                         help="DNS照会するドメイン数の上限（既定3000）")
+    parser.add_argument("--rdap-limit", type=int, default=1000,
+                        help="RDAP照会するドメイン数の上限（既定1000）")
     parser.add_argument("--skip-dns", action="store_true",
                         help="ドメインのDNS照会をしない")
     args = parser.parse_args()
@@ -263,6 +314,14 @@ def main() -> int:
 
     connection = sqlite3.connect(args.db)
     connection.executescript(SCHEMA)
+    existing = {row[1] for row in connection.execute(
+        "PRAGMA table_info(domain_intel)")}
+    for column in ("registrar", "domain_created", "domain_expires",
+                   "domain_status"):
+        if column not in existing:
+            connection.execute(
+                f"ALTER TABLE domain_intel ADD COLUMN {column} TEXT DEFAULT ''")
+    connection.commit()
 
     # 💡 IP直指定のホストをすべて付与する
     ip_hosts = [host for (host,) in connection.execute(
@@ -304,6 +363,31 @@ def main() -> int:
         connection.commit()
         print(f"DNS照会完了: 解決{len(resolved_ips):,}IP / "
               f"MXあり{sum(r['has_mx'] for r in results):,}件")
+
+    if args.rdap_limit > 0:
+        servers = rdap_servers(fetch_cached(args.cache_dir, "rdap_bootstrap"))
+        targets = [domain for (domain,) in connection.execute(
+            "SELECT domain FROM domain_intel "
+            "WHERE COALESCE(domain_created, '') = '' LIMIT ?",
+            (args.rdap_limit,))]
+        print(f"RDAP照会対象: {len(targets):,}ドメイン", flush=True)
+        with concurrent.futures.ThreadPoolExecutor(max_workers=16) as pool:
+            futures = {pool.submit(rdap_lookup, domain, servers): domain
+                       for domain in targets}
+            done = 0
+            for future in concurrent.futures.as_completed(futures):
+                domain = futures[future]
+                result = future.result()
+                connection.execute(
+                    "UPDATE domain_intel SET registrar=?, domain_created=?, "
+                    "domain_expires=?, domain_status=? WHERE domain=?",
+                    (result["registrar"], result["domain_created"],
+                     result["domain_expires"], result["domain_status"], domain))
+                done += 1
+                if done % 200 == 0:
+                    connection.commit()
+                    print(f"RDAP照会 {done:,}/{len(targets):,}", flush=True)
+        connection.commit()
 
     summary = connection.execute(
         "SELECT categories, COUNT(*) FROM ip_intel GROUP BY categories").fetchall()

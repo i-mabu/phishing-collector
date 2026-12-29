@@ -134,6 +134,24 @@ redirects, domain age, request counts, and ASNs from urlscan.io scans.
 Phone numbers found in URLs/titles are masked. RDAP enrichment adds
 registrar and domain creation/expiry dates.
 
+## Numbering
+
+Every target (brand/platform/TLD/category/pattern/domain/source/ASN/
+country/infrastructure/registrar/phone) gets a stable number such as
+`BR-0001`, assigned once from a persistent registry and never reused.
+Each number has its own self-analysis page at `detail/no/<number>.html`,
+with a searchable index at `detail/numbers.html`.
+
+## Social media identifier aggregation
+
+`social.html` aggregates identifiers appearing in abusive URLs for major
+social platforms (Discord, Twitter/X, Telegram, Instagram, Facebook,
+YouTube, Steam, WhatsApp, TikTok, Reddit), preferring immutable IDs
+(Discord Snowflakes, numeric user IDs, SteamID64, channel IDs) and
+labeling mutable handles/invite codes as such. Each identifier gets a
+stable `SOC-` number and its own self-analysis page. Appearance in an
+abusive URL does not prove the account owner committed misconduct.
+
 ## Tests
 
 ```bash

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import html
+import json
 import re
 import sqlite3
 from collections import Counter
@@ -19,6 +20,7 @@ from collect_pages_dev_abuse import defang
 from collect_phishing_worldwide import category_label
 from guide_page import guide_body
 from methods_page import methods_body
+from social_page import extract_identifiers, identifier_body, social_body
 
 BASE_DIR = Path(__file__).resolve().parent
 JST = timezone(timedelta(hours=9))
@@ -58,6 +60,41 @@ PHONE_PATTERNS = (
     re.compile(r"\b0[789]0[-.]?\d{4}[-.]?\d{4}\b"),
     re.compile(r"wa\.me/\+?(\d{9,15})"),
 )
+NUMBER_PREFIXES = {
+    "brand": "BR", "platform": "PL", "tld": "TLD", "category": "CAT",
+    "pattern": "PAT", "domain": "DOM", "source": "SRC", "asn": "ASN",
+    "country": "CTY", "infra": "INF", "registrar": "REG", "phone": "PH",
+    "social": "SOC",
+}
+
+
+class Numbering:
+    """💡 対象ごとに安定した番号を振る永続レジストリ"""
+
+    def __init__(self, path: Path):
+        self.path = path
+        self.entries: dict[str, str] = {}
+        self.counters: dict[str, int] = {}
+        if path.exists():
+            data = json.loads(path.read_text(encoding="utf-8"))
+            self.entries = data.get("entries", {})
+            self.counters = data.get("counters", {})
+
+    def assign(self, kind: str, name: str) -> str:
+        key = f"{kind}:{name}"
+        if key not in self.entries:
+            prefix = NUMBER_PREFIXES.get(kind, "PC")
+            self.counters[prefix] = self.counters.get(prefix, 0) + 1
+            self.entries[key] = f"{prefix}-{self.counters[prefix]:04d}"
+        return self.entries[key]
+
+    def save(self):
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.path.write_text(json.dumps(
+            {"entries": self.entries, "counters": self.counters},
+            ensure_ascii=False, indent=1), encoding="utf-8")
+
+
 PHONE_KEYWORDS = ("support", "call", "phone", "sms", "whatsapp", "telegram",
                   "helpdesk", "callback")
 
@@ -73,7 +110,8 @@ def page(title: str, body: str, generated_at: str, depth: int = 2) -> str:
 <a href="{prefix}detail/index.html">詳細ページ一覧</a>
 <a href="{prefix}analysis.html">自己分析レポート</a>
 <a href="{prefix}methods.html">全手法の解説・構造分析</a>
-<a href="{prefix}guide.html">ガイド</a></header>
+<a href="{prefix}guide.html">ガイド</a>
+<a href="{prefix}social.html">ソーシャル悪用集計</a></header>
 <main>{body}</main>
 <footer>掲載URLはすべてdefang済みです。分類・スコアは自動推定で誤検出を含みます。
 生成: {generated_at}</footer></body></html>"""
@@ -153,7 +191,7 @@ def detail_body(connection, title, where, params, total_all, note=""):
 <h1>{html.escape(title)}</h1>
 <p class="muted">初確認 {first[:10]} 〜 {last[:10]}。{html.escape(note)}</p>
 <div class="kpis">{kpis}</div>
-<div class="card"><h3>自動分析</h3><ul>{insight_html}</ul></div>
+<div class="card"><h3>自己分析情報</h3><ul>{insight_html}</ul></div>
 <div class="grid">
 <div class="card"><h3>種類別</h3>{bar_list(by_category, count)}</div>
 <div class="card"><h3>標的ブランド別</h3>{bar_list(by_brand)}</div>
@@ -339,17 +377,29 @@ def main() -> int:
     detail_dir = args.out / "detail"
     index_links: dict[str, list[tuple[str, str, int]]] = {}
 
+    numbering = Numbering(BASE_DIR / "data/numbering.json")
+    numbered: list[tuple[str, str, str, int]] = []
+
     def write(kind, name, title, where, params, note=""):
         slug = slugify(name)
+        number = numbering.assign(kind, str(name))
         directory = detail_dir / kind
         directory.mkdir(parents=True, exist_ok=True)
         body = detail_body(connection, title, where, params, total_all, note)
-        (directory / f"{slug}.html").write_text(
-            page(title, body, generated_at), encoding="utf-8")
+        banner = (f'<p class="muted">対象番号: <b class="mono">{number}</b>'
+                  f'（番号ページ: <a href="../no/{number}.html">'
+                  f'detail/no/{number}.html</a>）</p>')
+        body = body.replace("</h1>", "</h1>" + banner, 1)
+        rendered = page(f"[{number}] {title}", body, generated_at)
+        (directory / f"{slug}.html").write_text(rendered, encoding="utf-8")
+        number_dir = detail_dir / "no"
+        number_dir.mkdir(parents=True, exist_ok=True)
+        (number_dir / f"{number}.html").write_text(rendered, encoding="utf-8")
         count = connection.execute(
             f"SELECT COUNT(*) FROM records r WHERE {where}", params).fetchone()[0]
         index_links.setdefault(kind, []).append(
-            (title, f"{kind}/{slug}.html", count))
+            (f"[{number}] {title}", f"{kind}/{slug}.html", count))
+        numbered.append((number, title, f"no/{number}.html", count))
 
     dimensions = [
         ("brand", "標的ブランド", "brand", 60),
@@ -410,11 +460,38 @@ def main() -> int:
                       "WHERE registrar=?)", (registrar,))
     # 💡 電話番号ページ
     detail_dir.mkdir(parents=True, exist_ok=True)
-    (detail_dir / "phone.html").write_text(
-        page("電話番号・SMS詐欺", phone_body(connection, total_all),
-             generated_at, depth=1), encoding="utf-8")
+    phone_number = numbering.assign("phone", "phone_scam")
+    phone_rendered = page(
+        f"[{phone_number}] 電話番号・SMS詐欺",
+        phone_body(connection, total_all), generated_at, depth=1)
+    (detail_dir / "phone.html").write_text(phone_rendered, encoding="utf-8")
+    (detail_dir / "no").mkdir(parents=True, exist_ok=True)
+    (detail_dir / "no" / f"{phone_number}.html").write_text(
+        phone_rendered, encoding="utf-8")
     index_links.setdefault("phone", []).append(
-        ("電話番号・SMS詐欺", "phone.html", 0))
+        (f"[{phone_number}] 電話番号・SMS詐欺", "phone.html", 0))
+    numbered.append((phone_number, "電話番号・SMS詐欺",
+                     f"no/{phone_number}.html", 0))
+    identifiers = extract_identifiers(connection)
+    ranked = sorted(identifiers.items(), key=lambda item: -len(item[1]))[:200]
+    numbered_links = []
+    for (platform, kind, immutable, value), records in ranked:
+        number = numbering.assign(
+            "social", f"{platform}:{kind}:{value}")
+        body = identifier_body(platform, kind, immutable, value, records,
+                               number)
+        rendered = page(f"[{number}] {platform} {kind}", body, generated_at)
+        (detail_dir / "no" / f"{number}.html").write_text(
+            rendered, encoding="utf-8")
+        numbered_links.append((number, platform, kind, immutable, value,
+                               len(records), f"detail/no/{number}.html"))
+        numbered.append((number, f"{platform} {kind}: {value}",
+                         f"no/{number}.html", len(records)))
+    (args.out / "social.html").write_text(
+        page("ソーシャルメディア悪用識別子の集計",
+             social_body(connection, identifiers, numbered_links),
+             generated_at, depth=0), encoding="utf-8")
+    numbering.save()
     # 💡 自己分析レポート
     (args.out / "analysis.html").write_text(
         page("自己分析レポート",
@@ -428,6 +505,31 @@ def main() -> int:
              generated_at, depth=0), encoding="utf-8")
     (args.out / "guide.html").write_text(
         page("ガイド", guide_body(), generated_at, depth=0), encoding="utf-8")
+    # 💡 番号一覧ページ
+    number_rows = "\n".join(
+        f'<tr><td class="mono"><a href="{href}">{number}</a></td>'
+        f'<td>{html.escape(title)}</td><td>{count:,}</td></tr>'
+        for number, title, href, count in sorted(numbered))
+    numbers_body = f"""
+<h1>対象番号一覧</h1>
+<p class="muted">各対象へ安定した番号を振り、番号ごとに自己分析情報ページを作成しています。
+番号は一度振ったら変更・再利用しません（全{len(numbered):,}件）。</p>
+<p><input id="number-search" type="search" placeholder="番号・名前で検索（例: BR-0001）"
+style="width:100%;padding:.7rem;border-radius:.5rem;border:1px solid var(--border);
+background:var(--panel);color:var(--text)"></p>
+<div class="table-wrap"><table id="number-table"><thead><tr><th>番号</th>
+<th>対象</th><th>URL件数</th></tr></thead><tbody>{number_rows}</tbody></table></div>
+<script>
+document.getElementById('number-search').addEventListener('input', function () {{
+  var query = this.value.toLowerCase();
+  document.querySelectorAll('#number-table tbody tr').forEach(function (row) {{
+    row.style.display = row.textContent.toLowerCase().includes(query) ? '' : 'none';
+  }});
+}});
+</script>"""
+    (detail_dir / "numbers.html").write_text(
+        page("対象番号一覧", numbers_body, generated_at, depth=1),
+        encoding="utf-8")
     # 💡 詳細ページ一覧
     sections = []
     kind_labels = {"brand": "標的ブランド", "platform": "プラットフォーム",
@@ -445,7 +547,7 @@ def main() -> int:
             f"<ul>{items}</ul></div>")
     (detail_dir / "index.html").write_text(
         page("詳細ページ一覧",
-             "<h1>詳細ページ一覧</h1><div class='grid'>"
+             "<h1>詳細ページ一覧</h1><p><a href=\"numbers.html\">対象番号一覧・検索</a></p><div class='grid'>"
              + "\n".join(sections) + "</div>",
              generated_at, depth=1), encoding="utf-8")
     total_pages = sum(len(links) for links in index_links.values())

@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Countermeasures: `check_site.py` static safety checker,
+  `countermeasures.html`, and published `detection-rules.json`.
+
 ## [0.7.0] - 2026-12-29
 
 ### Added

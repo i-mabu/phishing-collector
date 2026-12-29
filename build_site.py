@@ -463,7 +463,7 @@ padding:1.5rem 1rem;max-width:1180px;margin:auto;font-size:.9rem}
 <a href="#lookup">照会</a><a href="#overview">概要</a><a href="#classification">分類</a>
 <a href="#analysis">詳細分析</a><a href="#rankings">ランキング</a>
 <a href="#list">リスト</a><a href="#infra">インフラ・メール</a><a href="detail/index.html">詳細ページ一覧</a>
-<a href="analysis.html">自己分析レポート</a><a href="methods.html">全手法の解説・構造分析</a><a href="guide.html">ガイド</a><a href="social.html">ソーシャル悪用集計</a><a href="kits.html">独自コード分析</a>
+<a href="analysis.html">自己分析レポート</a><a href="methods.html">全手法の解説・構造分析</a><a href="guide.html">ガイド</a><a href="social.html">ソーシャル悪用集計</a><a href="kits.html">独自コード分析</a><a href="countermeasures.html">対策</a>
 <a href="#pagesdev">pages.dev</a><a href="#method">手法・出典</a>
 <a href="https://github.com/i-mabu/phishing-collector">GitHub</a></nav></header>
 <main>

@@ -795,8 +795,15 @@ def render(data: dict) -> str:
         f'<td>{html.escape(item["first_seen"])}</td></tr>'
         for item in data["pages_recent"]) or \
         '<tr><td colspan="5" class="empty">データがまだありません。</td></tr>'
+    def jst(iso):
+        # 💡 UTCのISO文字列を日本時間表示へ変換する
+        try:
+            dt = datetime.fromisoformat(iso.replace("Z", "+00:00"))
+            return dt.astimezone(JST).strftime("%Y-%m-%d %H:%M JST")
+        except Exception:
+            return iso or "-"
     runs = "\n".join(
-        f'<li>{html.escape(run["source"])}: 最終取得 {html.escape(run["finished_at"] or "-")}、'
+        f'<li>{html.escape(run["source"])}: 最終取得 {html.escape(jst(run["finished_at"]))}、'
         f'取得{run["fetched"]:,}件・採用{run["matched"]:,}件'
         f'{"、エラー: " + html.escape(run["error"]) if run["error"] else ""}</li>'
         for run in data["runs"])

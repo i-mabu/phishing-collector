@@ -56,6 +56,13 @@ INDICATORS = {
     "右クリック禁止": re.compile(r"contextmenu|oncontextmenu", re.I),
     "開発者ツール対策": re.compile(r"debugger|devtools|F12", re.I),
     "コピー禁止": re.compile(r"oncopy|user-select\s*:\s*none", re.I),
+    "ブランド名タイトル": re.compile(
+        r"<title>[^<]*(meta|facebook|google|microsoft|apple|amazon|"
+        r"paypal|netflix|instagram|discord|steam|ledger|binance)",
+        re.I),
+    "外部スクリプト読み込み": re.compile(r"<script[^>]+src\s*=", re.I),
+    "ボタン誘導": re.compile(r"<button\b|type\s*=\s*['\"]submit", re.I),
+    "入力欄": re.compile(r"<input\b", re.I),
 }
 SCRIPT_SRC_RE = re.compile(r"<script[^>]+src\s*=\s*['\"]([^'\"]+)['\"]", re.I)
 FORM_ACTION_RE = re.compile(r"<form[^>]+action\s*=\s*['\"]([^'\"]*)['\"]", re.I)

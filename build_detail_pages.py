@@ -10,6 +10,7 @@ import argparse
 import html
 import json
 import re
+import shutil
 import sqlite3
 from collections import Counter
 from datetime import datetime, timedelta, timezone
@@ -21,6 +22,7 @@ from collect_phishing_worldwide import category_label
 from guide_page import guide_body
 from check_site import WEIGHTS
 from countermeasures_page import countermeasures_body
+from explanations import explanation_html, page_explanation_html
 from kits_page import kits_body
 from methods_page import methods_body
 from list_pages import pages_project_body, telephone_body, url_record_body
@@ -102,7 +104,10 @@ def detail_body(connection, title, where, params, total_all, note=""):
         f"FROM records r WHERE {where}", params).fetchone()
     count, hosts, domains, avg, high, first, last = row
     if not count:
-        return f"<h1>{html.escape(title)}</h1><p class='empty'>該当データがありません。</p>"
+        return (f"<h1>{html.escape(title)}</h1>"
+                "<p class='empty'>該当データがありません。現時点ではこの対象に"
+                "分類されるURLが収集されていないという意味で、"
+                "今後現れる可能性はあります。</p>" + explanation_html())
     share = count / total_all * 100 if total_all else 0
     kpis = "".join(
         f'<div class="kpi"><div class="kpi-value">{value}</div>'
@@ -174,7 +179,8 @@ def detail_body(connection, title, where, params, total_all, note=""):
 </div>
 <h2>最近のURL（最大50件、defang済み）</h2>
 <div class="table-wrap"><table><thead><tr><th>URL</th><th>種類</th><th>標的</th>
-<th>スコア</th><th>初確認</th></tr></thead><tbody>{recent_rows}</tbody></table></div>"""
+<th>スコア</th><th>初確認</th></tr></thead><tbody>{recent_rows}</tbody></table></div>
+{explanation_html()}"""
 
 
 def extract_phones(connection):
@@ -347,6 +353,9 @@ def main() -> int:
     connection.commit()
     total_all = connection.execute("SELECT COUNT(*) FROM records").fetchone()[0]
     detail_dir = args.out / "detail"
+    # 💡 古い詳細ページを残さない（番号レジストリは保持）
+    if detail_dir.exists():
+        shutil.rmtree(detail_dir)
     index_links: dict[str, list[tuple[str, str, int]]] = {}
 
     numbering = Numbering(BASE_DIR / "data/numbering.json")
@@ -435,12 +444,12 @@ def main() -> int:
     phone_number = numbering.assign("phone", "phone_scam")
     phone_rendered = page(
         f"[{phone_number}] 電話番号・SMS詐欺",
-        phone_body(connection, total_all), generated_at, depth=1)
+        phone_body(connection, total_all) + explanation_html('phone'), generated_at, depth=1)
     (detail_dir / "phone.html").write_text(phone_rendered, encoding="utf-8")
     (detail_dir / "no").mkdir(parents=True, exist_ok=True)
     (detail_dir / "no" / f"{phone_number}.html").write_text(
         page(f"[{phone_number}] 電話番号・SMS詐欺",
-             phone_body(connection, total_all), generated_at, depth=2),
+             phone_body(connection, total_all) + explanation_html('phone'), generated_at, depth=2),
         encoding="utf-8")
     index_links.setdefault("phone", []).append(
         (f"[{phone_number}] 電話番号・SMS詐欺", "phone.html", 0))
@@ -535,30 +544,48 @@ def main() -> int:
                 digits, count, phone_examples[digits], number),
             count)
     numbering.save()
+
+    main_explanation = page_explanation_html("丁寧な解説", [
+        ("このページの位置づけ",
+         "このページは収集データ全体を俯瞰するための入口です。"
+         "個別の対象を深掘りしたい場合は、詳細ページ一覧や番号一覧から"
+         "対象ごとのページへ進んでください。"),
+        ("数値の読み方",
+         "件数はフィード掲載のユニークURL数で被害件数ではありません。"
+         "割合は全体に占める集中度、平均スコアは兆候の強さを示します。"
+         "初回一括取り込みの影響で、初期の初確認日には大きな山ができます。"),
+        ("注意点",
+         "分類・ブランド推定・インフラ分類は自動推定で誤りを含みます。"
+         "掲載が無いことは安全の保証ではなく、掲載があることも"
+         "所有者本人の不正の証明ではありません。"),
+        ("次の一手",
+         "疑わしいURLは開かず公式サイトを自分で検索し、"
+         "必要ならabuse通報とcheck_site.pyの静的チェックを使ってください。"),
+    ])
     # 💡 自己分析レポート
     (args.out / "analysis.html").write_text(
         page("自己分析レポート",
-             analysis_body(connection, total_all, generated_at),
+             analysis_body(connection, total_all, generated_at) + main_explanation,
              generated_at, depth=0), encoding="utf-8")
     # 💡 全手法の解説・実取得構造分析
     (args.out / "methods.html").write_text(
         page("全手法の解説と実取得構造分析",
              methods_body(connection, BASE_DIR / "data/structure.json",
-                          generated_at),
+                          generated_at) + main_explanation,
              generated_at, depth=0), encoding="utf-8")
     (args.out / "kits.html").write_text(
         page("独自コード分析結果",
-             kits_body(BASE_DIR / "data/kits.json"),
+             kits_body(BASE_DIR / "data/kits.json") + main_explanation,
              generated_at, depth=0), encoding="utf-8")
     (args.out / "countermeasures.html").write_text(
-        page("対策", countermeasures_body(), generated_at, depth=0),
+        page("対策", countermeasures_body() + main_explanation, generated_at, depth=0),
         encoding="utf-8")
     (args.out / "detection-rules.json").write_text(json.dumps(
         {"weights": WEIGHTS,
          "note": "静的構造指標の重み付け。合計60以上で危険、35以上で注意。"},
         ensure_ascii=False, indent=1), encoding="utf-8")
     (args.out / "guide.html").write_text(
-        page("ガイド", guide_body(), generated_at, depth=0), encoding="utf-8")
+        page("ガイド", guide_body() + main_explanation, generated_at, depth=0), encoding="utf-8")
     # 💡 番号一覧ページ
     number_rows = "\n".join(
         f'<tr><td class="mono"><a href="{href}">{number}</a></td>'
@@ -582,7 +609,7 @@ document.getElementById('number-search').addEventListener('input', function () {
 }});
 </script>"""
     (detail_dir / "numbers.html").write_text(
-        page("対象番号一覧", numbers_body, generated_at, depth=1),
+        page("対象番号一覧", numbers_body + main_explanation, generated_at, depth=1),
         encoding="utf-8")
     # 💡 詳細ページ一覧
     sections = []
@@ -602,7 +629,7 @@ document.getElementById('number-search').addEventListener('input', function () {
     (detail_dir / "index.html").write_text(
         page("詳細ページ一覧",
              "<h1>詳細ページ一覧</h1><p><a href=\"numbers.html\">対象番号一覧・検索</a></p><div class='grid'>"
-             + "\n".join(sections) + "</div>",
+             + "\n".join(sections) + "</div>" + main_explanation,
              generated_at, depth=1), encoding="utf-8")
     total_pages = sum(len(links) for links in index_links.values())
     print(f"詳細ページ生成: {total_pages}件 + 自己分析レポート")

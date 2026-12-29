@@ -7,6 +7,7 @@ import sqlite3
 from build_site import bar_list
 from collect_pages_dev_abuse import defang
 from collect_phishing_worldwide import category_label
+from explanations import explanation_html
 
 
 def url_record_body(connection: sqlite3.Connection, url: str, number: str):
@@ -63,7 +64,8 @@ def url_record_body(connection: sqlite3.Connection, url: str, number: str):
 <h2>情報源の目撃履歴</h2>
 <div class="table-wrap"><table><thead><tr><th>情報源</th><th>初確認</th>
 <th>最終確認</th><th>回数</th></tr></thead><tbody>{sighting_rows}</tbody></table></div>
-<p class="muted">アクセスせず、公式サイトを自分で検索して確認してください。</p>"""
+<p class="muted">アクセスせず、公式サイトを自分で検索して確認してください。</p>
+{explanation_html("url")}"""
 
 
 def pages_project_body(connection: sqlite3.Connection, project: str,
@@ -106,7 +108,8 @@ def pages_project_body(connection: sqlite3.Connection, project: str,
 </div>
 <h2>URL（最大30件、defang済み）</h2>
 <div class="table-wrap"><table><thead><tr><th>URL</th><th>種類</th>
-<th>標的</th><th>初確認</th></tr></thead><tbody>{recent}</tbody></table></div>"""
+<th>標的</th><th>初確認</th></tr></thead><tbody>{recent}</tbody></table></div>
+{explanation_html("pages_project")}"""
 
 
 def telephone_body(digits: str, count: int, example: str, number: str):
@@ -123,4 +126,5 @@ def telephone_body(digits: str, count: int, example: str, number: str):
 <li>悪用URL・タイトル内に{count:,}回現れた電話番号です。</li>
 <li>電話・SMS・メッセージアプリへ誘導する手口の一部である可能性があります。</li>
 <li>例: <span class="mono">{html.escape(example)}</span></li>
-</ul></div>"""
+</ul></div>
+{explanation_html('telephone')}"""

@@ -15,6 +15,7 @@ from collections import Counter, defaultdict
 
 from build_site import bar_list
 from collect_pages_dev_abuse import defang
+from explanations import explanation_html
 from collect_phishing_worldwide import category_label
 
 # 📌 識別子パターン（プラットフォーム、種別、変更不可か、正規表現）
@@ -118,7 +119,8 @@ def identifier_body(platform, kind, immutable, value, records, number):
 </div>
 <h2>出現URL（最大30件、defang済み）</h2>
 <div class="table-wrap"><table><thead><tr><th>URL</th><th>種類</th><th>標的</th>
-<th>スコア</th><th>初確認</th></tr></thead><tbody>{rows}</tbody></table></div>"""
+<th>スコア</th><th>初確認</th></tr></thead><tbody>{rows}</tbody></table></div>
+{explanation_html("social")}"""
 
 
 def social_body(connection: sqlite3.Connection, identifiers, numbered_links):
@@ -157,4 +159,5 @@ def social_body(connection: sqlite3.Connection, identifiers, numbered_links):
 <h2>識別子一覧（番号付き、出現順）</h2>
 <div class="table-wrap"><table><thead><tr><th>番号</th><th>プラットフォーム</th>
 <th>種別</th><th>識別子</th><th>ID区分</th><th>出現</th></tr></thead>
-<tbody>{rows}</tbody></table></div>"""
+<tbody>{rows}</tbody></table></div>
+{explanation_html("social")}"""

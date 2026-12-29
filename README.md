@@ -105,6 +105,19 @@ python3 build_site.py   # writes site_dist/ (index.html, data.json, shards/)
 The lookup index is split into 256 shards by domain hash so the browser
 only downloads the shard it needs. All URLs on the site are defanged.
 
+## Infrastructure and email enrichment
+
+```bash
+python3 enrich_infrastructure.py --domain-limit 3000
+```
+
+Adds ASN/organization/country (iptoasn.com, PDDL), Tor exit-node matching
+(Tor Project bulk list), VPN / bulletproof-hosting / datacenter
+classification (external ASN list, MIT, plus provider-name heuristics),
+and MX/SPF/DMARC checks via Cloudflare DoH. Results are stored in
+`ip_intel` / `domain_intel` tables and shown on the reference site and in
+lookup details. Classification is an estimate, not a definitive finding.
+
 ## Tests
 
 ```bash

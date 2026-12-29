@@ -66,12 +66,47 @@ def shard_index(domain: str) -> int:
     return value % SHARD_COUNT
 
 
+def intel_for(host, domain, ip_intel, domain_intel):
+    """💡 照会詳細用のインフラ・メール情報を組み立てる"""
+    intel = {}
+    domain_row = domain_intel.get(domain)
+    ip = host if host in ip_intel else (domain_row[0] if domain_row else "")
+    if ip and ip in ip_intel:
+        asn, org, country, categories, tor_exit = ip_intel[ip]
+        intel.update({
+            "ip": ip.replace(".", "[.]"), "asn": asn, "org": org,
+            "country": country,
+            "infra": "、".join(
+                CATEGORY_LABELS_INFRA.get(c, c)
+                for c in filter(None, categories.split(","))),
+            "tor_exit": bool(tor_exit),
+        })
+    if domain_row:
+        _ip, has_mx, mx_hosts, spf, dmarc = domain_row
+        intel["mail"] = {
+            "has_mx": bool(has_mx), "mx": mx_hosts.replace(".", "[.]"),
+            "spf": bool(spf), "dmarc": bool(dmarc),
+        }
+    return intel
+
+
 def write_shards(worldwide_db: Path, out_dir: Path) -> int:
     connection = sqlite3.connect(worldwide_db)
     sightings: dict[str, list] = defaultdict(list)
     for url, source, first, last, count in connection.execute(
             "SELECT url, source, first_seen, last_seen, seen_count FROM sightings"):
         sightings[url].append([source, first[:10], last[:10], count])
+    tables = {row[0] for row in connection.execute(
+        "SELECT name FROM sqlite_master WHERE type='table'")}
+    ip_intel = {}
+    domain_intel = {}
+    if "ip_intel" in tables:
+        ip_intel = {row[0]: row[1:] for row in connection.execute(
+            "SELECT ip, asn, org, country, categories, tor_exit FROM ip_intel")}
+    if "domain_intel" in tables:
+        domain_intel = {row[0]: row[1:] for row in connection.execute(
+            "SELECT domain, ip, has_mx, mx_hosts, spf, dmarc "
+            "FROM domain_intel")}
     shards: dict[int, list] = defaultdict(list)
     total = 0
     for row in connection.execute(
@@ -85,6 +120,7 @@ def write_shards(worldwide_db: Path, out_dir: Path) -> int:
             "pat": pattern, "s": score, "r": reasons,
             "f": first[:10], "l": last[:10],
             "src": sightings.get(url, []),
+            "intel": intel_for(host, domain, ip_intel, domain_intel),
         })
         total += 1
     connection.close()
@@ -96,6 +132,104 @@ def write_shards(worldwide_db: Path, out_dir: Path) -> int:
             json.dumps(records, ensure_ascii=False, separators=(",", ":")),
             encoding="utf-8")
     return total
+
+
+CATEGORY_LABELS_INFRA = {
+    "tor_exit": "Tor出口ノード",
+    "tor_relay": "Torリレー系事業者",
+    "vpn": "VPN事業者",
+    "bulletproof": "防弾ホスティングとして報告のある事業者",
+    "datacenter": "データセンター/ホスティング",
+    "scanner": "スキャナー事業者",
+}
+
+
+def mx_provider_counter(world: sqlite3.Connection):
+    """💡 MXホスト名からメール事業者を推定して数える"""
+    providers = (
+        ("google", "Google Workspace"), ("outlook", "Microsoft 365"),
+        ("protection.outlook", "Microsoft 365"), ("hostinger", "Hostinger"),
+        ("amazonaws", "Amazon SES/WorkMail"), ("zoho", "Zoho Mail"),
+        ("proton", "Proton Mail"), ("yandex", "Yandex"), ("qq.com", "Tencent"),
+        ("163.com", "NetEase"), ("mail.ru", "Mail.ru"),
+        ("godaddy", "GoDaddy"), ("secureserver", "GoDaddy"),
+        ("ovh", "OVH"), ("ionos", "IONOS"), ("1and1", "IONOS"),
+    )
+    counts: Counter = Counter()
+    for (mx_hosts,) in world.execute(
+            "SELECT mx_hosts FROM domain_intel WHERE mx_hosts <> ''"):
+        lowered = mx_hosts.lower()
+        label = next((name for key, name in providers if key in lowered),
+                     "その他/自前")
+        counts[label] += 1
+    return [{"name": name, "count": count}
+            for name, count in counts.most_common(15)]
+
+
+def infra_data(world: sqlite3.Connection) -> dict:
+    """💡 ip_intel / domain_intel があればインフラ・メール分析を集計する"""
+    tables = {row[0] for row in world.execute(
+        "SELECT name FROM sqlite_master WHERE type='table'")}
+    if "ip_intel" not in tables:
+        return {}
+    category_counts: Counter = Counter()
+    for categories, count in world.execute(
+            "SELECT categories, COUNT(*) FROM ip_intel GROUP BY categories"):
+        for category in filter(None, categories.split(",")):
+            category_counts[CATEGORY_LABELS_INFRA.get(category, category)] += count
+    data = {
+        "ip_total": scalar(world, "SELECT COUNT(*) FROM ip_intel"),
+        "by_infra_category": [
+            {"name": name, "count": count}
+            for name, count in category_counts.most_common()],
+        "by_asn": [
+            {"name": f"AS{asn} {org}", "count": count}
+            for asn, org, count in world.execute(
+                "SELECT i.asn, i.org, COUNT(*) c FROM records r "
+                "JOIN ip_intel i ON i.ip = r.host WHERE i.asn <> 0 "
+                "GROUP BY i.asn, i.org ORDER BY c DESC LIMIT 15")],
+        "by_country": counter(
+            world,
+            "SELECT i.country, COUNT(*) c FROM records r "
+            "JOIN ip_intel i ON i.ip = r.host WHERE i.country <> '' "
+            "GROUP BY i.country ORDER BY c DESC LIMIT ?"),
+        "top_ips": [
+            {"ip": ip.replace(".", "[.]"), "count": count, "asn": asn,
+             "org": org, "country": country,
+             "categories": "、".join(
+                 CATEGORY_LABELS_INFRA.get(c, c)
+                 for c in filter(None, categories.split(",")))}
+            for ip, count, asn, org, country, categories in world.execute(
+                "SELECT r.host, COUNT(*) c, i.asn, i.org, i.country, "
+                "i.categories FROM records r JOIN ip_intel i ON i.ip = r.host "
+                "GROUP BY r.host ORDER BY c DESC LIMIT 20")],
+    }
+    # 💡 /24集計はPython側で正確に行う
+    subnet_counts: Counter = Counter()
+    for (host,) in world.execute(
+            "SELECT host FROM records WHERE tld = '(IPアドレス)'"):
+        parts = host.split(".")
+        if len(parts) == 4:
+            subnet_counts[".".join(parts[:3])] += 1
+    data["top_subnets"] = [
+        {"name": subnet.replace(".", "[.]") + ".0/24", "count": count}
+        for subnet, count in subnet_counts.most_common(15)]
+    if "domain_intel" in tables:
+        checked = scalar(world, "SELECT COUNT(*) FROM domain_intel")
+        if checked:
+            data["mail"] = {
+                "checked": checked,
+                "has_mx": scalar(world,
+                                 "SELECT COUNT(*) FROM domain_intel WHERE has_mx=1"),
+                "has_spf": scalar(world,
+                                  "SELECT COUNT(*) FROM domain_intel WHERE spf<>''"),
+                "has_dmarc": scalar(
+                    world, "SELECT COUNT(*) FROM domain_intel WHERE dmarc<>''"),
+                "resolved": scalar(
+                    world, "SELECT COUNT(*) FROM domain_intel WHERE ip<>''"),
+                "mx_providers": mx_provider_counter(world),
+            }
+    return data
 
 
 def collect_data(worldwide_db: Path, pages_db: Path) -> dict:
@@ -208,6 +342,7 @@ def collect_data(worldwide_db: Path, pages_db: Path) -> dict:
                 "SELECT platform, AVG(risk_score) a FROM records "
                 "WHERE platform <> '' GROUP BY platform "
                 "HAVING COUNT(*) >= 50 ORDER BY a DESC LIMIT 15")],
+        "infra": infra_data(world),
         "runs": [
             {"source": source, "finished_at": finished_at, "fetched": fetched,
              "matched": matched, "error": error or ""}
@@ -312,7 +447,8 @@ padding:1.5rem 1rem;max-width:1180px;margin:auto;font-size:.9rem}
 <header><nav class="nav"><b>🎣 Phishing Collector</b>
 <a href="#lookup">照会</a><a href="#overview">概要</a><a href="#classification">分類</a>
 <a href="#analysis">詳細分析</a><a href="#rankings">ランキング</a>
-<a href="#list">リスト</a><a href="#pagesdev">pages.dev</a><a href="#method">手法・出典</a>
+<a href="#list">リスト</a><a href="#infra">インフラ・メール</a>
+<a href="#pagesdev">pages.dev</a><a href="#method">手法・出典</a>
 <a href="https://github.com/i-mabu/phishing-collector">GitHub</a></nav></header>
 <main>
 <div class="hero">
@@ -385,6 +521,13 @@ TLDなどで分類して公開する参考サイトです。最終更新: <b>__G
 <p class="muted">機械可読データ: <a href="data.json">data.json</a>（集計と本リスト）</p>
 </section>
 
+<section id="infra"><h2>インフラ・メール分析</h2>
+<p class="muted">IP直指定ホストと、DNS解決できたドメインについて、ASN・事業者・国・
+Tor出口ノード・VPN・防弾ホスティングとして報告のある事業者・データセンターを分類しています。
+分類は外部リストと事業者名に基づく推定で、断定ではありません。</p>
+__INFRA__
+</section>
+
 <section id="pagesdev"><h2>pages.dev 悪用</h2>
 <p class="muted">Cloudflare Pages の <span class="mono">*.pages.dev</span> 上の悪用事例だけを切り出した集計です。</p>
 <div class="grid">
@@ -408,6 +551,8 @@ __RUNS__
 <li>urlscan.io（phishingタグ付き・疑わしい証明書由来の公開スキャン）</li>
 <li>PhishTank（検証済みフィッシング、標的ブランド付き）</li>
 <li>任意: CertStream（証明書透明性ログからの早期検知）、URLhaus、PhishStats</li>
+<li>インフラ付与: iptoasn.com（IP→ASN・国、PDDL）、Tor Project 一括出口リスト、
+bountyyfi/bad-asn-list（VPN・ホスティングASN、MIT）、Cloudflare DoH（A/MX/SPF/DMARC照会）</li>
 </ul>
 <p>疑わしいサイトを見つけたら、アクセスせずに
 <a href="https://safebrowsing.google.com/safebrowsing/report_phish/">Google Safe Browsing</a> や
@@ -543,6 +688,20 @@ async function lookup(){
     '<div><b>プラットフォーム</b><br>' + esc(top.p || '独自ドメイン等') + '</div>' +
     '<div><b>初確認 / 最終確認</b><br>' + esc(firstSeen) + ' / ' + esc(lastSeen) + '</div>' +
     '<div><b>情報源</b><br>' + esc(sources.join('、')) + '</div>' +
+    (top.intel && top.intel.ip
+      ? '<div><b>IP / ASN</b><br><span class="mono">' + esc(top.intel.ip) + '</span>' +
+        (top.intel.asn ? ' AS' + top.intel.asn + ' ' + esc(top.intel.org) : '') +
+        (top.intel.country ? '（' + esc(top.intel.country) + '）' : '') + '</div>' +
+        '<div><b>インフラ分類</b><br>' +
+        esc(top.intel.infra || '特記なし') + '</div>'
+      : '') +
+    (top.intel && top.intel.mail
+      ? '<div><b>メール認証</b><br>MX: ' + (top.intel.mail.has_mx ? 'あり' : 'なし') +
+        ' / SPF: ' + (top.intel.mail.spf ? 'あり' : 'なし') +
+        ' / DMARC: ' + (top.intel.mail.dmarc ? 'あり' : 'なし') +
+        (top.intel.mail.mx ? '<br><span class="mono">' + esc(top.intel.mail.mx) + '</span>' : '') +
+        '</div>'
+      : '') +
     '</div>' +
     '<p><b>判定の根拠（代表例）:</b> ' + esc(top.r || '情報源の掲載判定') + '</p>' +
     (matches.length > 1000
@@ -563,6 +722,45 @@ document.getElementById('lookup-input').addEventListener('keydown', event => {
 </body>
 </html>
 """
+
+
+def render_infra(infra: dict) -> str:
+    if not infra:
+        return '<p class="empty">インフラ情報はまだ付与されていません。</p>'
+    top_ips = "\n".join(
+        f'<tr><td class="mono">{html.escape(item["ip"])}</td>'
+        f'<td>{item["count"]:,}</td><td>AS{item["asn"]} '
+        f'{html.escape(item["org"])}</td><td>{html.escape(item["country"])}</td>'
+        f'<td>{html.escape(item["categories"])}</td></tr>'
+        for item in infra.get("top_ips", []))
+    mail = infra.get("mail") or {}
+    mail_html = ""
+    if mail:
+        checked = mail["checked"] or 1
+        mail_html = f"""
+<div class="card"><h3>メール認証（調査{mail['checked']:,}ドメイン）</h3>
+{bar_list([
+    {"name": "MXあり（メール受信設定）", "count": mail["has_mx"]},
+    {"name": "SPFあり", "count": mail["has_spf"]},
+    {"name": "DMARCあり", "count": mail["has_dmarc"]},
+    {"name": "Aレコード解決", "count": mail["resolved"]},
+], checked)}
+<p class="muted">ブランドなりすましドメインにMX/SPF/DMARCがそろう場合、
+なりすましメールの送信基盤として使われる疑いが強まります。</p>
+<h4>MXホスト別</h4>{bar_list(mail.get("mx_providers", []))}</div>"""
+    return f"""
+<div class="grid">
+<div class="card"><h3>インフラ分類（IP {infra.get('ip_total', 0):,}件）</h3>
+{bar_list(infra.get("by_infra_category", []))}</div>
+<div class="card"><h3>ASN別（IP直指定URL数）</h3>{bar_list(infra.get("by_asn", []))}</div>
+<div class="card"><h3>国別（IP直指定URL数）</h3>{bar_list(infra.get("by_country", []))}</div>
+<div class="card"><h3>/24サブネット別（IP直指定URL数）</h3>
+{bar_list(infra.get("top_subnets", []))}</div>
+{mail_html}
+</div>
+<h3>不正IPリスト（URL数の多い順、defang済み）</h3>
+<div class="table-wrap"><table><thead><tr><th>IP</th><th>URL数</th><th>ASN・事業者</th>
+<th>国</th><th>分類</th></tr></thead><tbody>{top_ips}</tbody></table></div>"""
 
 
 def render(data: dict) -> str:
@@ -598,6 +796,7 @@ def render(data: dict) -> str:
                                          data["kpi"]["pages_dev_urls"]),
         "__PAGES_PATTERNS__": bar_list(data["pages_patterns"],
                                        data["kpi"]["pages_dev_urls"]),
+        "__INFRA__": render_infra(data.get("infra") or {}),
         "__PAGES_RECENT__": pages_recent,
         "__RUNS__": f"<ul>{runs}</ul>" if runs else "",
         "__DATA_JSON__": json.dumps(

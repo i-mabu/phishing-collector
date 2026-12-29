@@ -116,6 +116,17 @@ python3 build_site.py   # site_dist/（index.html、data.json、shards/）を出
 照会インデックスはドメインのハッシュで256分割し、ブラウザは必要な分だけ
 読み込みます。サイト上のURLはすべてdefang済みです。
 
+## インフラ・メール情報の付与
+
+```bash
+python3 enrich_infrastructure.py --domain-limit 3000
+```
+
+ASN・事業者・国（iptoasn.com、PDDL）、Tor出口ノード照合（Tor Project一括リスト）、
+VPN・防弾ホスティング・データセンター分類（外部ASNリストMIT＋事業者名判定）、
+MX/SPF/DMARC照会（Cloudflare DoH）を付与し、`ip_intel` / `domain_intel` へ保存します。
+参考サイトのインフラ・メール分析と照会詳細に表示されます。分類は推定で断定ではありません。
+
 ## テスト
 
 ```bash

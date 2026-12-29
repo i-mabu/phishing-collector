@@ -475,6 +475,7 @@ button{{background:linear-gradient(90deg,#0284c7,#6366f1);border:0;color:#fff;fo
 button:hover{{filter:brightness(1.15)}}
 a{{color:#7dd3fc}}
 @media(max-width:640px){{.kpi{{padding:12px}}h1{{font-size:1.6rem}}table{{font-size:.82rem}}}}
+@media(max-width:640px){{header nav{{display:flex;flex-wrap:nowrap;overflow-x:auto;white-space:nowrap}}header nav a{{flex:0 0 auto}}}}
 </style>
 </head>
 <body>

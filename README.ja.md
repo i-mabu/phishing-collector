@@ -170,6 +170,12 @@ Steam・WhatsApp・TikTok・Reddit等の主要ソーシャルメディアにつ�
 難読化・解析妨害・CAPTCHA流用・転送等の構造指標を抽出します。
 `kits.html` に完全独自の分析結果を掲載します。
 
+## 対策
+
+`check_site.py` で疑わしいURLを開かず（JS実行なし）に静的取得して採点できます。
+`countermeasures.html` に手法ごとの具体的な対策、`detection-rules.json` に
+検知ルールの重み付けを公開しています。
+
 ## テスト
 
 ```bash

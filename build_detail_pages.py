@@ -19,6 +19,8 @@ from build_site import CATEGORY_LABELS_INFRA, PATTERN_LABELS, bar_list, slugify
 from collect_pages_dev_abuse import defang
 from collect_phishing_worldwide import category_label
 from guide_page import guide_body
+from check_site import WEIGHTS
+from countermeasures_page import countermeasures_body
 from kits_page import kits_body
 from methods_page import methods_body
 from list_pages import pages_project_body, telephone_body, url_record_body
@@ -80,7 +82,8 @@ def page(title: str, body: str, generated_at: str, depth: int = 2) -> str:
 <a href="{prefix}methods.html">全手法の解説・構造分析</a>
 <a href="{prefix}guide.html">ガイド</a>
 <a href="{prefix}social.html">ソーシャル悪用集計</a>
-<a href="{prefix}kits.html">独自コード分析</a></header>
+<a href="{prefix}kits.html">独自コード分析</a>
+<a href="{prefix}countermeasures.html">対策</a></header>
 <main>{body}</main>
 <footer>掲載URLはすべてdefang済みです。分類・スコアは自動推定で誤検出を含みます。
 生成: {generated_at}</footer></body></html>"""
@@ -436,7 +439,9 @@ def main() -> int:
     (detail_dir / "phone.html").write_text(phone_rendered, encoding="utf-8")
     (detail_dir / "no").mkdir(parents=True, exist_ok=True)
     (detail_dir / "no" / f"{phone_number}.html").write_text(
-        phone_rendered, encoding="utf-8")
+        page(f"[{phone_number}] 電話番号・SMS詐欺",
+             phone_body(connection, total_all), generated_at, depth=2),
+        encoding="utf-8")
     index_links.setdefault("phone", []).append(
         (f"[{phone_number}] 電話番号・SMS詐欺", "phone.html", 0))
     numbered.append((phone_number, "電話番号・SMS詐欺",
@@ -545,6 +550,13 @@ def main() -> int:
         page("独自コード分析結果",
              kits_body(BASE_DIR / "data/kits.json"),
              generated_at, depth=0), encoding="utf-8")
+    (args.out / "countermeasures.html").write_text(
+        page("対策", countermeasures_body(), generated_at, depth=0),
+        encoding="utf-8")
+    (args.out / "detection-rules.json").write_text(json.dumps(
+        {"weights": WEIGHTS,
+         "note": "静的構造指標の重み付け。合計60以上で危険、35以上で注意。"},
+        ensure_ascii=False, indent=1), encoding="utf-8")
     (args.out / "guide.html").write_text(
         page("ガイド", guide_body(), generated_at, depth=0), encoding="utf-8")
     # 💡 番号一覧ページ

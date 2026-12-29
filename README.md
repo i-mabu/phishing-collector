@@ -169,6 +169,13 @@ published) and extracts structural indicators: input fields, exfiltration
 channels, obfuscation, anti-analysis, CAPTCHA reuse, and redirects.
 `kits.html` presents the original analysis findings.
 
+## Countermeasures
+
+`check_site.py` statically checks a suspicious URL without opening it
+(no JS execution) and scores it from the structural indicators found by
+the original analysis. `countermeasures.html` lists concrete measures
+per technique, and `detection-rules.json` publishes the scoring weights.
+
 ## Tests
 
 ```bash

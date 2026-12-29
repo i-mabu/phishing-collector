@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Per-item detail pages (brand/platform/TLD/category/pattern/domain/
+  source/ASN/country/infrastructure/registrar/phone), an automated
+  self-analysis report, and a technique encyclopedia with real-scan
+  structure analysis from urlscan.io metadata.
+- Phone/SMS scam category, phone-number extraction (masked), smishing
+  and tech-support-scam urlscan queries, and RDAP enrichment
+  (registrar, domain creation/expiry).
+
 ## [0.3.0] - 2026-12-29
 
 ### Added

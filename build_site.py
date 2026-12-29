@@ -10,6 +10,7 @@ import argparse
 import html
 import json
 import re
+import unicodedata
 import sqlite3
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
@@ -357,7 +358,14 @@ def collect_data(worldwide_db: Path, pages_db: Path) -> dict:
 
 
 # 📌 HTML描画
-def bar_list(items, total=None):
+def slugify(name: str) -> str:
+    """💡 詳細ページ用のURLスラッグを作る"""
+    normalized = unicodedata.normalize("NFKD", str(name)).lower()
+    slug = re.sub(r"[^a-z0-9]+", "-", normalized).strip("-")
+    return slug or "item"
+
+
+def bar_list(items, total=None, link_prefix=""):
     if not items:
         return '<p class="empty">データがまだありません。</p>'
     maximum = max(item["count"] for item in items) or 1
@@ -447,7 +455,8 @@ padding:1.5rem 1rem;max-width:1180px;margin:auto;font-size:.9rem}
 <header><nav class="nav"><b>🎣 Phishing Collector</b>
 <a href="#lookup">照会</a><a href="#overview">概要</a><a href="#classification">分類</a>
 <a href="#analysis">詳細分析</a><a href="#rankings">ランキング</a>
-<a href="#list">リスト</a><a href="#infra">インフラ・メール</a>
+<a href="#list">リスト</a><a href="#infra">インフラ・メール</a><a href="detail/index.html">詳細ページ一覧</a>
+<a href="analysis.html">自己分析レポート</a><a href="methods.html">全手法の解説・構造分析</a><a href="guide.html">ガイド</a>
 <a href="#pagesdev">pages.dev</a><a href="#method">手法・出典</a>
 <a href="https://github.com/i-mabu/phishing-collector">GitHub</a></nav></header>
 <main>
@@ -788,9 +797,9 @@ def render(data: dict) -> str:
         "__BY_REASON__": bar_list(data["by_reason"]),
         "__CROSS__": bar_list(data["cross_platform_category"]),
         "__PLATFORM_AVG__": bar_list(data["platform_avg_score"]),
-        "__BY_BRAND__": bar_list(data["by_brand"]),
-        "__BY_PLATFORM__": bar_list(data["by_platform"]),
-        "__BY_TLD__": bar_list(data["by_tld"]),
+        "__BY_BRAND__": bar_list(data["by_brand"], link_prefix="detail/brand/"),
+        "__BY_PLATFORM__": bar_list(data["by_platform"], link_prefix="detail/platform/"),
+        "__BY_TLD__": bar_list(data["by_tld"], link_prefix="detail/tld/"),
         "__TOP_DOMAINS__": bar_list(data["top_domains"]),
         "__PAGES_CATEGORIES__": bar_list(data["pages_categories"],
                                          data["kpi"]["pages_dev_urls"]),

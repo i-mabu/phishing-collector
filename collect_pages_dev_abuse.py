@@ -74,6 +74,9 @@ WALLET_WORDS = ("wallet", "metamask", "seedphrase", "recoveryphrase", "connectwa
 CREDENTIAL_WORDS = ("login", "signin", "sign-in", "verify", "verification", "password",
                     "2fa", "otp", "authenticator", "accountrecovery", "securelogin",
                     "confirmaccount", "validate", "suspended", "unlockaccount")
+PHONE_WORDS = ("callnow", "callus", "phonenumber", "customersupport",
+               "techsupport", "helpdesk", "whatsapp", "smishing", "smsverify",
+               "callback", "tollfree", "helpline", "contactnumber")
 SCAM_WORDS = ("prize", "winner", "giftcard", "refund", "invoice", "paymentfailed",
               "discount", "sale", "shop", "store", "checkout", "deliveryfailed",
               "parcel", "customsfee")
@@ -166,6 +169,9 @@ def classify(url: str, title: str = "", target: str = "",
         return "crypto_wallet_drainer"
     if path_lower.endswith(MALWARE_EXTENSIONS):
         return "malware_download"
+    if any(squash(word) in squashed for word in PHONE_WORDS):
+        # 💡 電話・SMS・メッセージアプリへ誘導する型
+        return "phone_scam"
     if any(squash(word) in squashed for word in CREDENTIAL_WORDS):
         # 💡 ログイン情報・認証コードを盗む型で、アカウント乗っ取りの入口になる
         return "credential_theft"
@@ -533,6 +539,7 @@ CATEGORY_LABELS = {
     "crypto_wallet_drainer": "暗号資産ウォレット詐欺",
     "malware_download": "マルウェア配布",
     "scam_or_fake_shop": "詐欺・偽ショップ等",
+    "phone_scam": "電話・SMS詐欺（コールバック/サポート詐欺）",
     "phishing": "フィッシング（種別未特定）",
 }
 PATTERN_LABELS = {

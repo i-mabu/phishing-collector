@@ -118,6 +118,22 @@ and MX/SPF/DMARC checks via Cloudflare DoH. Results are stored in
 `ip_intel` / `domain_intel` tables and shown on the reference site and in
 lookup details. Classification is an estimate, not a definitive finding.
 
+## Detail pages, self-analysis, and methods
+
+```bash
+python3 analyze_structure.py   # urlscan.io real-scan structure metadata
+python3 build_detail_pages.py  # per-item detail pages + analysis + methods
+```
+
+Generates individual detail pages for brands, platforms, TLDs, categories,
+patterns, domains, sources, ASNs, countries, infrastructure classes,
+registrars, and phone/SMS scams (559 pages at first build), an automated
+self-analysis report (`analysis.html`), and a technique encyclopedia with
+real-scan structure analysis (`methods.html`): server, TLS issuer/age,
+redirects, domain age, request counts, and ASNs from urlscan.io scans.
+Phone numbers found in URLs/titles are masked. RDAP enrichment adds
+registrar and domain creation/expiry dates.
+
 ## Tests
 
 ```bash

@@ -395,6 +395,8 @@ def collect_urlscan(options: Options) -> tuple[int, list[Record], str]:
         queries = [
             f"task.tags:phishing AND date:>now-{options.days}d",
             f"task.source:certstream-suspicious AND date:>now-{options.days}d",
+            f"task.tags:smishing AND date:>now-{options.days}d",
+            f"task.tags:tech-support-scam AND date:>now-{options.days}d",
         ]
     fetched = 0
     records: list[Record] = []
@@ -425,7 +427,11 @@ def collect_urlscan(options: Options) -> tuple[int, list[Record], str]:
                     target=str(brands[0]) if brands else "",
                     feed_date=str(task.get("time", "") or ""),
                     source_category="malware_download"
-                    if any("malware" in c for c in lowered) else "",
+                    if any("malware" in c for c in lowered)
+                    else "phone_scam"
+                    if any(c in ("smishing", "tech-support-scam",
+                                 "callback-phishing") for c in lowered)
+                    else "",
                     extra={"categories": categories, "scan_id": item.get("_id", ""),
                            "task_source": task.get("source", "")})
                 if record is None:
@@ -681,6 +687,7 @@ CATEGORY_LABELS = {
     "crypto_wallet_drainer": "暗号資産ウォレット詐欺",
     "malware_download": "マルウェア配布",
     "scam_or_fake_shop": "詐欺・偽ショップ等",
+    "phone_scam": "電話・SMS詐欺（コールバック/サポート詐欺）",
     "phishing": "フィッシング（種別未特定）",
 }
 

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-29
+
+### Added
+
+- Five public domain-list sources: Phishing Army, CERT Polska, Phishing.Database domains, Dandelion Sprout, and HaGeZi TIF.
+
 ## [0.11.0] - 2026-12-29
 
 ### Added

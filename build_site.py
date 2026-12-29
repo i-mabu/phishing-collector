@@ -390,8 +390,8 @@ def bar_list(items, total=None, link_prefix=""):
 def kpi_cards(kpi):
     cards = [
         ("収集URL", kpi["urls"]), ("登録ドメイン", kpi["domains"]),
-        ("ホスト", kpi["hosts"]), ("共有プラットフォーム上", kpi["platform_urls"]),
-        ("高リスク（80+）", kpi["high_risk"]), ("直近24時間の新規", kpi["new_24h"]),
+        ("ホスト", kpi["hosts"]), ("共有基盤上", kpi["platform_urls"]),
+        ("高リスク（80+）", kpi["high_risk"]), ("24時間新規※", kpi["new_24h"]),
         ("pages.dev URL", kpi["pages_dev_urls"]),
         ("pages.dev プロジェクト", kpi["pages_dev_projects"]),
     ]
@@ -480,10 +480,10 @@ a{{color:#7dd3fc}}
 </head>
 <body>
 <header><nav class="nav"><b>🎣 Phishing Collector</b>
-<a href="#lookup">照会</a><a href="#overview">概要</a><a href="#classification">分類</a>
+<a href="#lookup">照会</a><a href="#overview">概要</a><a href="countermeasures.html">対策</a><a href="#classification">分類</a>
 <a href="#analysis">詳細分析</a><a href="#rankings">ランキング</a>
 <a href="#list">リスト</a><a href="#infra">インフラ・メール</a><a href="detail/index.html">詳細ページ一覧</a>
-<a href="analysis.html">自己分析レポート</a><a href="methods.html">全手法の解説・構造分析</a><a href="guide.html">ガイド</a><a href="social.html">ソーシャル悪用集計</a><a href="kits.html">独自コード分析</a><a href="countermeasures.html">対策</a>
+<a href="analysis.html">自己分析レポート</a><a href="methods.html">全手法の解説・構造分析</a><a href="guide.html">ガイド</a><a href="social.html">ソーシャル悪用集計</a><a href="kits.html">独自コード分析</a>
 <a href="#pagesdev">pages.dev</a><a href="#method">手法・出典</a>
 <a href="https://github.com/i-mabu/phishing-collector">GitHub</a></nav></header>
 <main>
@@ -511,7 +511,7 @@ TLDなどで分類して公開する参考サイトです。最終更新: <b>__G
 </div></section>
 
 <section id="overview"><h2>概要</h2><div class="kpis">__KPIS__</div>
-<p class="muted">「直近24時間の新規」は初確認日基準です。収集開始直後は既存フィードの
+<p class="muted">※「24時間新規」は初確認日基準で、一括取り込み分を含みます。収集開始直後は既存フィードの
 全件取り込み分を含むため大きく表示されます。google.com 等の共有サービス配下の悪用は、
 登録ドメイン単位ではそのドメイン名で集計されます（照会ではホスト単位で区別します）。</p>
 <div class="grid">

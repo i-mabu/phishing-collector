@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Numbering for every list item (recent URLs, malicious IPs, /24
+  subnets, pages.dev projects, extracted phone numbers) with a
+  per-number analysis page linked from the lists.
+
 ## [0.5.1] - 2026-12-29
 
 ### Fixed

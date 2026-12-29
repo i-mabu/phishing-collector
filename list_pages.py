@@ -6,7 +6,7 @@ import json
 import sqlite3
 from pathlib import Path
 
-from build_site import bar_list
+from build_site import PATTERN_LABELS, bar_list
 from collect_pages_dev_abuse import defang
 from collect_phishing_worldwide import category_label
 from explanations import explanation_html
@@ -46,8 +46,7 @@ def kit_section(url: str) -> str:
 <li>外部スクリプトホスト: <span class="mono">{html.escape(scripts)}</span></li>
 <li>フォーム送信先: <span class="mono">{html.escape(actions)}</span></li>
 <li>SHA-256: <span class="mono">{html.escape(str(kit.get('sha256'))[:32])}…</span></li>
-</ul><p class="muted">指標は静的構造からの推定で、JS実行時の挙動や"
-"サーバー側処理は含みません。</p></div>"""
+</ul><p class="muted">指標は静的構造からの推定で、JS実行時の挙動やサーバー側処理は含みません。</p></div>"""
 
 
 def url_record_body(connection: sqlite3.Connection, url: str, number: str):
@@ -97,7 +96,7 @@ def url_record_body(connection: sqlite3.Connection, url: str, number: str):
 <div class="card"><h3>属性</h3><ul>
 <li>ホスト: <span class="mono">{html.escape(host.replace('.', '[.]'))}</span></li>
 <li>登録ドメイン: <span class="mono">{html.escape(domain.replace('.', '[.]'))}</span></li>
-<li>パターン: {html.escape(pattern)} / TLD: {html.escape(tld)}</li>
+<li>パターン: {html.escape(PATTERN_LABELS.get(pattern, pattern))} / TLD: {html.escape(tld)}</li>
 <li>初確認: {first_seen[:10]} / 最終確認: {last_seen[:10]}</li>
 {f'<li>タイトル: {html.escape(title)}</li>' if title else ''}
 </ul></div>

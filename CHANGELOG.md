@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Per-site code analysis on each URL page (static-fetch indicators,
+  script hosts, form actions, hash), accumulated hourly.
+
 ## [0.9.0] - 2026-12-29
 
 ### Added

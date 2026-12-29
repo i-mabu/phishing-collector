@@ -120,12 +120,21 @@ def main() -> int:
     parser.add_argument("--out", type=Path,
                         default=BASE_DIR / "data/kits.json")
     args = parser.parse_args()
+    # 💡 既存のサイト別分析を蓄積する（番号ページへ紐づけるため）
+    previous = {}
+    if args.out.exists():
+        try:
+            previous = json.loads(
+                args.out.read_text(encoding="utf-8")).get("by_url", {})
+        except (ValueError, OSError):
+            previous = {}
     connection = sqlite3.connect(args.db)
     candidates = [
         url for url, host in connection.execute(
-            "SELECT url, host FROM records WHERE risk_score >= 60 "
-            "ORDER BY first_seen DESC LIMIT ?", (args.limit * 3,))
-        if host not in OFFICIAL_HOSTS][:args.limit]
+            "SELECT url, host FROM records WHERE risk_score >= 40 "
+            "ORDER BY first_seen DESC LIMIT ?", (args.limit * 5,))
+        if host not in OFFICIAL_HOSTS
+        and defang(url) not in previous][:args.limit]
     connection.close()
     samples, failures = [], Counter()
     with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
@@ -158,6 +167,8 @@ def main() -> int:
         "script_hosts": [{"name": name, "count": count}
                          for name, count in script_host_counts.most_common(20)],
         "samples": sorted(samples, key=lambda s: -len(s["indicators"]))[:50],
+        "by_url": {**previous,
+                   **{sample["url"]: sample for sample in samples}},
     }
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(data, ensure_ascii=False, indent=1),

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-29
+
 ### Added
 
 - Per-site code analysis on each URL page (static-fetch indicators,
@@ -117,7 +119,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and aggregate reports in Markdown, JSON, and CSV with defanged URLs.
 - Offline unit tests (21 tests) and CI.
 
-[Unreleased]: https://github.com/i-mabu/phishing-collector/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/i-mabu/phishing-collector/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/i-mabu/phishing-collector/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/i-mabu/phishing-collector/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/i-mabu/phishing-collector/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/i-mabu/phishing-collector/compare/v0.6.0...v0.7.0

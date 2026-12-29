@@ -152,6 +152,15 @@ labeling mutable handles/invite codes as such. Each identifier gets a
 stable `SOC-` number and its own self-analysis page. Appearance in an
 abusive URL does not prove the account owner committed misconduct.
 
+## Numbering every list item
+
+Every item shown in site lists is numbered the same way: recent URLs
+(`URL-`), malicious IPs (`IP-`), /24 subnets (`NET-`), pages.dev
+projects (`PD-`), and extracted phone numbers (`TEL-`, masked), in
+addition to the target numbers above. Each number has its own analysis
+page at `detail/no/<number>.html`, linked from the lists and indexed in
+the searchable number index.
+
 ## Tests
 
 ```bash

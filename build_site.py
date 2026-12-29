@@ -18,6 +18,7 @@ from pathlib import Path
 
 from collect_pages_dev_abuse import defang
 from collect_phishing_worldwide import category_label
+from numbering import Numbering
 
 JST = timezone(timedelta(hours=9))
 PATTERN_LABELS = {
@@ -167,7 +168,7 @@ def mx_provider_counter(world: sqlite3.Connection):
             for name, count in counts.most_common(15)]
 
 
-def infra_data(world: sqlite3.Connection) -> dict:
+def infra_data(world: sqlite3.Connection, numbering: Numbering) -> dict:
     """💡 ip_intel / domain_intel があればインフラ・メール分析を集計する"""
     tables = {row[0] for row in world.execute(
         "SELECT name FROM sqlite_master WHERE type='table'")}
@@ -195,7 +196,8 @@ def infra_data(world: sqlite3.Connection) -> dict:
             "JOIN ip_intel i ON i.ip = r.host WHERE i.country <> '' "
             "GROUP BY i.country ORDER BY c DESC LIMIT ?"),
         "top_ips": [
-            {"ip": ip.replace(".", "[.]"), "count": count, "asn": asn,
+            {"number": numbering.assign("ip", ip),
+             "ip": ip.replace(".", "[.]"), "count": count, "asn": asn,
              "org": org, "country": country,
              "categories": "、".join(
                  CATEGORY_LABELS_INFRA.get(c, c)
@@ -213,7 +215,8 @@ def infra_data(world: sqlite3.Connection) -> dict:
         if len(parts) == 4:
             subnet_counts[".".join(parts[:3])] += 1
     data["top_subnets"] = [
-        {"name": subnet.replace(".", "[.]") + ".0/24", "count": count}
+        {"name": f"[{numbering.assign('subnet', subnet)}] "
+                 + subnet.replace(".", "[.]") + ".0/24", "count": count}
         for subnet, count in subnet_counts.most_common(15)]
     if "domain_intel" in tables:
         checked = scalar(world, "SELECT COUNT(*) FROM domain_intel")
@@ -234,6 +237,7 @@ def infra_data(world: sqlite3.Connection) -> dict:
 
 
 def collect_data(worldwide_db: Path, pages_db: Path) -> dict:
+    numbering = Numbering(BASE_DIR / "data/numbering.json")
     world = sqlite3.connect(worldwide_db)
     pages = sqlite3.connect(pages_db)
     now = datetime.now(timezone.utc)
@@ -304,7 +308,8 @@ def collect_data(worldwide_db: Path, pages_db: Path) -> dict:
             "GROUP BY 1 ORDER BY 1 DESC LIMIT ?",
             limit=14)[::-1],
         "recent": [
-            {"url": defang(url), "category": category_label(category),
+            {"number": numbering.assign("url", url),
+             "url": defang(url), "category": category_label(category),
              "brand": brand, "platform": platform, "score": score,
              "first_seen": first_seen[:10]}
             for url, category, brand, platform, score, first_seen in world.execute(
@@ -324,7 +329,8 @@ def collect_data(worldwide_db: Path, pages_db: Path) -> dict:
                 "SELECT category, COUNT(*) c FROM records "
                 "GROUP BY category ORDER BY c DESC LIMIT ?")],
         "pages_recent": [
-            {"host": defang("https://" + host + "/").removeprefix("hxxps://").rstrip("/"),
+            {"number": numbering.assign("pages_project", project),
+             "host": defang("https://" + host + "/").removeprefix("hxxps://").rstrip("/"),
              "project": project, "category": category_label(category),
              "brand": brand, "first_seen": first_seen[:10]}
             for host, project, category, brand, first_seen in pages.execute(
@@ -343,7 +349,7 @@ def collect_data(worldwide_db: Path, pages_db: Path) -> dict:
                 "SELECT platform, AVG(risk_score) a FROM records "
                 "WHERE platform <> '' GROUP BY platform "
                 "HAVING COUNT(*) >= 50 ORDER BY a DESC LIMIT 15")],
-        "infra": infra_data(world),
+        "infra": infra_data(world, numbering),
         "runs": [
             {"source": source, "finished_at": finished_at, "fetched": fetched,
              "matched": matched, "error": error or ""}
@@ -352,6 +358,7 @@ def collect_data(worldwide_db: Path, pages_db: Path) -> dict:
                 "WHERE id IN (SELECT MAX(id) FROM runs GROUP BY source) "
                 "ORDER BY source")],
     }
+    numbering.save()
     world.close()
     pages.close()
     return data
@@ -525,7 +532,7 @@ TLDなどで分類して公開する参考サイトです。最終更新: <b>__G
 </div>
 <p class="muted" id="count"></p>
 <div class="table-wrap"><table><thead><tr>
-<th>URL（defang済み）</th><th>種類</th><th>標的</th><th>プラットフォーム</th>
+<th>番号</th><th>URL（defang済み）</th><th>種類</th><th>標的</th><th>プラットフォーム</th>
 <th>スコア</th><th>初確認</th></tr></thead><tbody id="rows"></tbody></table></div>
 <p class="muted">機械可読データ: <a href="data.json">data.json</a>（集計と本リスト）</p>
 </section>
@@ -544,7 +551,7 @@ __INFRA__
 <div class="card"><h3>サブドメイン名のパターン別</h3>__PAGES_PATTERNS__</div>
 </div>
 <h3>最近確認されたプロジェクト（最大200件）</h3>
-<div class="table-wrap"><table><thead><tr><th>ホスト（defang済み）</th><th>種類</th>
+<div class="table-wrap"><table><thead><tr><th>番号</th><th>ホスト（defang済み）</th><th>種類</th>
 <th>標的</th><th>初確認</th></tr></thead><tbody>__PAGES_RECENT__</tbody></table></div>
 </section>
 
@@ -592,10 +599,11 @@ function render(){
     (!q || (r.url + ' ' + r.brand + ' ' + r.platform).toLowerCase().includes(q)));
   countEl.textContent = filtered.length.toLocaleString() + ' 件を表示中';
   rowsEl.innerHTML = filtered.slice(0, 300).map(r =>
-    '<tr><td class="mono">' + esc(r.url) + '</td><td>' + esc(r.category) + '</td><td>' +
+    '<tr><td class="mono"><a href="detail/no/' + esc(r.number) + '.html">' + esc(r.number) +
+    '</a></td><td class="mono">' + esc(r.url) + '</td><td>' + esc(r.category) + '</td><td>' +
     esc(r.brand) + '</td><td>' + esc(r.platform) + '</td><td>' + badge(r.score) +
     '</td><td>' + esc(r.first_seen) + '</td></tr>').join('') ||
-    '<tr><td colspan="6" class="empty">条件に合う項目がありません。</td></tr>';
+    '<tr><td colspan="7" class="empty">条件に合う項目がありません。</td></tr>';
 }
 ['q','cat','minscore'].forEach(id => document.getElementById(id).addEventListener('input', render));
 render();
@@ -768,7 +776,7 @@ def render_infra(infra: dict) -> str:
 {mail_html}
 </div>
 <h3>不正IPリスト（URL数の多い順、defang済み）</h3>
-<div class="table-wrap"><table><thead><tr><th>IP</th><th>URL数</th><th>ASN・事業者</th>
+<div class="table-wrap"><table><thead><tr><th>番号</th><th>IP</th><th>URL数</th><th>ASN・事業者</th>
 <th>国</th><th>分類</th></tr></thead><tbody>{top_ips}</tbody></table></div>"""
 
 
@@ -780,7 +788,7 @@ def render(data: dict) -> str:
         f'<td>{html.escape(item["brand"])}</td>'
         f'<td>{html.escape(item["first_seen"])}</td></tr>'
         for item in data["pages_recent"]) or \
-        '<tr><td colspan="4" class="empty">データがまだありません。</td></tr>'
+        '<tr><td colspan="5" class="empty">データがまだありません。</td></tr>'
     runs = "\n".join(
         f'<li>{html.escape(run["source"])}: 最終取得 {html.escape(run["finished_at"] or "-")}、'
         f'取得{run["fetched"]:,}件・採用{run["matched"]:,}件'

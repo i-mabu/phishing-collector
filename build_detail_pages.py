@@ -20,6 +20,8 @@ from collect_pages_dev_abuse import defang
 from collect_phishing_worldwide import category_label
 from guide_page import guide_body
 from methods_page import methods_body
+from list_pages import pages_project_body, telephone_body, url_record_body
+from numbering import Numbering
 from social_page import extract_identifiers, identifier_body, social_body
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -60,41 +62,6 @@ PHONE_PATTERNS = (
     re.compile(r"\b0[789]0[-.]?\d{4}[-.]?\d{4}\b"),
     re.compile(r"wa\.me/\+?(\d{9,15})"),
 )
-NUMBER_PREFIXES = {
-    "brand": "BR", "platform": "PL", "tld": "TLD", "category": "CAT",
-    "pattern": "PAT", "domain": "DOM", "source": "SRC", "asn": "ASN",
-    "country": "CTY", "infra": "INF", "registrar": "REG", "phone": "PH",
-    "social": "SOC",
-}
-
-
-class Numbering:
-    """💡 対象ごとに安定した番号を振る永続レジストリ"""
-
-    def __init__(self, path: Path):
-        self.path = path
-        self.entries: dict[str, str] = {}
-        self.counters: dict[str, int] = {}
-        if path.exists():
-            data = json.loads(path.read_text(encoding="utf-8"))
-            self.entries = data.get("entries", {})
-            self.counters = data.get("counters", {})
-
-    def assign(self, kind: str, name: str) -> str:
-        key = f"{kind}:{name}"
-        if key not in self.entries:
-            prefix = NUMBER_PREFIXES.get(kind, "PC")
-            self.counters[prefix] = self.counters.get(prefix, 0) + 1
-            self.entries[key] = f"{prefix}-{self.counters[prefix]:04d}"
-        return self.entries[key]
-
-    def save(self):
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.path.write_text(json.dumps(
-            {"entries": self.entries, "counters": self.counters},
-            ensure_ascii=False, indent=1), encoding="utf-8")
-
-
 PHONE_KEYWORDS = ("support", "call", "phone", "sms", "whatsapp", "telegram",
                   "helpdesk", "callback")
 
@@ -491,6 +458,75 @@ def main() -> int:
         page("ソーシャルメディア悪用識別子の集計",
              social_body(connection, identifiers, numbered_links),
              generated_at, depth=0), encoding="utf-8")
+    # 💡 リスト内の全項目へ番号を振り、番号ごとの分析ページを作る
+    def write_numbered(kind, name, title, body, count):
+        number = numbering.assign(kind, str(name))
+        rendered = page(f"[{number}] {title}", body(number), generated_at)
+        (detail_dir / "no" / f"{number}.html").write_text(
+            rendered, encoding="utf-8")
+        numbered.append((number, title, f"no/{number}.html", count))
+        return number
+
+    for (url,) in connection.execute(
+            "SELECT url FROM records ORDER BY first_seen DESC, "
+            "risk_score DESC LIMIT 1000"):
+        write_numbered(
+            "url", url, f"URL: {url[:80]}",
+            lambda number, url=url: url_record_body(connection, url, number),
+            1)
+    tables_now = {row[0] for row in connection.execute(
+        "SELECT name FROM sqlite_master WHERE type='table'")}
+    if "ip_intel" in tables_now:
+        for ip, count in connection.execute(
+                "SELECT r.host, COUNT(*) c FROM records r "
+                "JOIN ip_intel i ON i.ip = r.host "
+                "GROUP BY r.host ORDER BY c DESC LIMIT 20"):
+            write_numbered(
+                "ip", ip, f"不正IP: {ip.replace('.', '[.]')}",
+                lambda number, ip=ip: detail_body(
+                    connection, f"不正IP: {ip.replace('.', '[.]')}",
+                    "host=?", (ip,), total_all).replace(
+                        "</h1>", f"</h1><p class='muted'>対象番号: "
+                        f"<b class='mono'>{number}</b></p>", 1),
+                count)
+    from collections import Counter as _Counter
+    subnet_counts = _Counter()
+    for (host,) in connection.execute(
+            "SELECT host FROM records WHERE tld = '(IPアドレス)'"):
+        parts = host.split(".")
+        if len(parts) == 4:
+            subnet_counts[".".join(parts[:3])] += 1
+    for subnet, count in subnet_counts.most_common(15):
+        write_numbered(
+            "subnet", subnet,
+            f"サブネット: {subnet.replace('.', '[.]')}.0/24",
+            lambda number, subnet=subnet: detail_body(
+                connection,
+                f"サブネット: {subnet.replace('.', '[.]')}.0/24",
+                "host LIKE ?", (subnet + ".%",), total_all).replace(
+                    "</h1>", f"</h1><p class='muted'>対象番号: "
+                    f"<b class='mono'>{number}</b></p>", 1),
+            count)
+    pages_db = BASE_DIR / "data/pages_dev_abuse.sqlite3"
+    if pages_db.exists():
+        pages_connection = sqlite3.connect(pages_db)
+        for project, count in pages_connection.execute(
+                "SELECT project, COUNT(*) c FROM records GROUP BY project "
+                "ORDER BY MAX(first_seen) DESC LIMIT 200"):
+            write_numbered(
+                "pages_project", project,
+                f"pages.dev: {project.replace('.', '[.]')}",
+                lambda number, project=project: pages_project_body(
+                    pages_connection, project, number),
+                count)
+        pages_connection.close()
+    found_phones, phone_examples = extract_phones(connection)
+    for digits, count in found_phones.most_common():
+        write_numbered(
+            "telephone", digits, f"電話番号: {mask_phone(digits)}",
+            lambda number, digits=digits, count=count: telephone_body(
+                digits, count, phone_examples[digits], number),
+            count)
     numbering.save()
     # 💡 自己分析レポート
     (args.out / "analysis.html").write_text(

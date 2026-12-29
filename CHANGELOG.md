@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Reference site generator (`build_site.py`): Safe Browsing-style
+  URL/domain lookup with detailed analysis, classification, rankings,
+  and searchable lists, published at https://phishing-collector.pages.dev/.
+
+### Fixed
+
+- Platform-hosted records now use the site (project) domain instead of
+  the platform suffix as their registrable domain, so lookups and
+  aggregation work per site.
+
 ## [0.1.0] - 2026-12-29
 
 ### Added

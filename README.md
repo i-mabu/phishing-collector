@@ -90,6 +90,21 @@ Being listed in a feed means that source judged the URL abusive. The feeds
 cannot tell whether a legitimate site was compromised or the attacker
 created the site from scratch.
 
+## Reference site
+
+A public reference site generated from the collected data is live at
+https://phishing-collector.pages.dev/ — Safe Browsing-style URL/domain
+lookup with detailed analysis (verdict, risk score and reasons, source
+evidence, related URLs), plus classification, rankings, and searchable
+lists. Regenerate it locally with:
+
+```bash
+python3 build_site.py   # writes site_dist/ (index.html, data.json, shards/)
+```
+
+The lookup index is split into 256 shards by domain hash so the browser
+only downloads the shard it needs. All URLs on the site are defanged.
+
 ## Tests
 
 ```bash

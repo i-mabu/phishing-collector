@@ -164,7 +164,8 @@ def split_host(host: str) -> tuple[str, str, str, str]:
                 site = site_labels[1]
             else:
                 site = site_labels[-1]
-            return suffix, labels[-1], platform, site
+            # 💡 照会・集計の単位はプラットフォーム全体ではなくサイト単位にする
+            return f"{site}.{suffix}", labels[-1], platform, site
     if len(labels) >= 3 and len(labels[-1]) == 2 \
             and labels[-2] in SECOND_LEVEL_LABELS:
         domain = ".".join(labels[-3:])

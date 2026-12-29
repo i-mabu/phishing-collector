@@ -1,0 +1,27 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-29
+
+### Added
+
+- Worldwide phishing collector (`collect_phishing_worldwide.py`) covering
+  all domains, with optional `--suffix` narrowing.
+- pages.dev abuse collector (`collect_pages_dev_abuse.py`).
+- Sources: OpenPhish, Phishing.Database, and urlscan.io by default;
+  PhishTank, CertStream (self-hosted endpoint supported), URLhaus, and
+  PhishStats as opt-in sources.
+- SQLite storage with URL deduplication and first-seen tracking.
+- Classification (credential theft, wallet drainers, malware downloads,
+  scams, generic/suspected phishing), 0–100 risk scoring with reasons,
+  and aggregate reports in Markdown, JSON, and CSV with defanged URLs.
+- Offline unit tests (21 tests) and CI.
+
+[Unreleased]: https://github.com/i-mabu/phishing-collector/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/i-mabu/phishing-collector/releases/tag/v0.1.0

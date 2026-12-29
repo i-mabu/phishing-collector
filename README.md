@@ -1,0 +1,101 @@
+# phishing-collector
+
+[日本語](README.ja.md)
+
+Collect phishing URLs — and early signs of them — across **all domains
+worldwide**, store them in SQLite, and produce aggregate reports.
+Pure Python 3.10+ standard library; no dependencies.
+
+The collector **never visits the malicious URLs themselves**. It only reads
+public threat-intelligence feeds and domain names from certificate logs.
+URLs in reports and CSV output are defanged (`hxxps://bad[.]example[.]com/`).
+
+## Two scripts
+
+| Script | Scope | Default output |
+|---|---|---|
+| `collect_phishing_worldwide.py` | All domains worldwide | `data/phishing_worldwide.sqlite3`, `data/worldwide/` |
+| `collect_pages_dev_abuse.py` | `*.pages.dev` only | `data/pages_dev_abuse.sqlite3`, `data/` |
+
+The worldwide script can also be narrowed with `--suffix pages.dev`.
+
+## Usage
+
+```bash
+# One collection run with the default sources, then aggregate
+python3 collect_phishing_worldwide.py collect
+
+# Include PhishTank (keyless downloads are rate-limited; run at most a few times a day)
+python3 collect_phishing_worldwide.py collect --sources openphish,phishingdb,phishtank,urlscan
+
+# Repeat hourly (Ctrl+C to stop)
+python3 collect_phishing_worldwide.py collect --interval-minutes 60
+
+# Re-aggregate only the last 7 days from stored data
+python3 collect_phishing_worldwide.py report --since-days 7
+
+# pages.dev only
+python3 collect_pages_dev_abuse.py collect
+```
+
+Outputs are `summary.md` (aggregate report), `summary.json`, and
+`records.csv` (all records, defanged). Repeated runs deduplicate by URL and
+keep the first-seen date, so daily trends get more accurate over time.
+
+Example cron setup (hourly, with PhishTank once a day):
+
+```cron
+0 * * * * cd /path/to/phishing-collector && python3 collect_phishing_worldwide.py collect >> data/collect.log 2>&1
+30 6 * * * cd /path/to/phishing-collector && python3 collect_phishing_worldwide.py collect --sources phishtank >> data/collect.log 2>&1
+```
+
+## Sources
+
+| Source | Content | Key | Default |
+|---|---|---|---|
+| OpenPhish | Currently active phishing URLs (community feed, ~300) | none | on |
+| Phishing.Database | ACTIVE phishing links (~60k) | none | on |
+| urlscan.io | Public scans tagged `phishing` plus `certstream-suspicious` scans | none (`URLSCAN_API_KEY` raises limits) | on |
+| PhishTank | Verified, online phishing (~40k, with target brand) | none, but rate-limited (`PHISHTANK_APP_KEY` supported) | off |
+| CertStream | Early detection of lookalike domains from Certificate Transparency logs | none | off |
+| URLhaus | Malware-distribution URLs (last 3 days) | `ABUSECH_AUTH_KEY` (free) | off |
+| PhishStats | Latest 500 phishing records | `PHISHSTATS_API_KEY` | off |
+
+Notes:
+
+- The OpenPhish community feed is for personal/research use; commercial use
+  requires a subscription.
+- The public CertStream endpoint (`wss://certstream.calidog.io/`) accepted
+  connections but delivered no data when checked on 2026-12-29. Point
+  `--certstream-url` at a self-hosted certstream-server-go instance if you
+  want the early-detection stream. The urlscan `certstream-suspicious`
+  source covers much of the same ground and works out of the box.
+- Pass keys via environment variables. They are never stored.
+
+## Classification and scoring
+
+- Categories: credential theft (the entry point to account takeover),
+  crypto wallet drainers, malware downloads, scams/fake shops, and generic
+  phishing. CertStream-derived records are marked as *suspected* because
+  they are not yet judged by any feed.
+- Risk score 0–100: source confidence plus signals such as brand names,
+  credential-lure words, wallet words, shared-hosting platforms,
+  random-looking names, punycode, IP-literal hosts, and frequently abused
+  TLDs. It measures signal strength, not guilt.
+- Aggregation axes: source, category, score band, estimated target brand,
+  shared platform (pages.dev, vercel.app, github.io, …), TLD, name pattern,
+  registrable domain, and daily first-seen counts.
+
+Being listed in a feed means that source judged the URL abusive. The feeds
+cannot tell whether a legitimate site was compromised or the attacker
+created the site from scratch.
+
+## Tests
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+## License
+
+MIT. Feed data remains subject to each provider's terms.

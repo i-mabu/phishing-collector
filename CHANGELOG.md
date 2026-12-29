@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Infrastructure and email enrichment (`enrich_infrastructure.py`):
+  ASN/organization/country, Tor exit-node matching, VPN /
+  bulletproof-hosting / datacenter classification, malicious-IP and
+  /24 rankings, and MX/SPF/DMARC checks, shown on the reference site
+  and in lookup details.
+
 ## [0.2.0] - 2026-12-29
 
 ### Added

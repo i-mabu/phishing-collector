@@ -693,6 +693,16 @@ CATEGORY_LABELS = {
     "malware_download": "マルウェア配布",
     "scam_or_fake_shop": "詐欺・偽ショップ等",
     "phone_scam": "電話・SMS詐欺（コールバック/サポート詐欺）",
+    "delivery_scam": "配送・荷物詐欺",
+    "investment_scam": "投資・暗号資産勧誘詐欺",
+    "job_scam": "求人・副業詐欺",
+    "adult_scam": "出会い・アダルト詐欺",
+    "redirector": "リダイレクト・中継型",
+    "brand_impersonation": "ブランドなりすまし型",
+    "shared_platform_abuse": "共有プラットフォーム悪用型",
+    "ip_host_phishing": "IP直指定型",
+    "disposable_domain": "使い捨てドメイン型",
+    "generic_phishing": "汎用フィッシング型",
     "phishing": "フィッシング（種別未特定）",
 }
 

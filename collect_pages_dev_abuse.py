@@ -79,7 +79,22 @@ PHONE_WORDS = ("callnow", "callus", "phonenumber", "customersupport",
                "callback", "tollfree", "helpline", "contactnumber")
 SCAM_WORDS = ("prize", "winner", "giftcard", "refund", "invoice", "paymentfailed",
               "discount", "sale", "shop", "store", "checkout", "deliveryfailed",
-              "parcel", "customsfee")
+              "parcel", "customsfee", "giveaway", "freegift", "lottery", "reward",
+              "bonus", "cashback", "coupon", "voucher", "promo")
+# 💡 追加の種別語彙（未分類を潰すための拡張）
+DELIVERY_WORDS = ("delivery", "parcel", "shipment", "tracking", "courier", "postal",
+                  "customs", "redelivery", "package", "dhl", "fedex", "ups", "usps",
+                  "royalmail", "cdek", "pochta")
+INVESTMENT_WORDS = ("invest", "trading", "forex", "crypto", "bitcoin", "profit",
+                    "earnmoney", "passiveincome", "stock", "broker", "dividend")
+JOB_WORDS = ("joboffer", "recruitment", "hiring", "workfromhome", "parttimejob",
+             "taskearn", "salary")
+ADULT_WORDS = ("adult", "dating", "meetgirls", "sexchat", "onlyfans", "escort")
+REDIRECT_WORDS = ("redirect", "goto", "outlink", "clickhere", "shorturl", "linkinbio")
+BANK_WORDS = ("bank", "banking", "accountlogin", "onlinebanking", "cardverify",
+              "creditcard", "debitcard", "paymentverify", "billingupdate")
+GOV_WORDS = ("taxrefund", "irs", "hmrc", "government", "benefit", "pension",
+             "socialsecurity", "visaapplication", "passportrenewal")
 MALWARE_EXTENSIONS = (".exe", ".apk", ".msi", ".scr", ".bat", ".cmd", ".ps1", ".vbs",
                       ".jar", ".dmg", ".pkg", ".iso", ".img", ".zip", ".rar", ".7z")
 DEPLOYMENT_HASH_RE = re.compile(r"^[0-9a-f]{8}$")
@@ -175,9 +190,24 @@ def classify(url: str, title: str = "", target: str = "",
     if any(squash(word) in squashed for word in CREDENTIAL_WORDS):
         # 💡 ログイン情報・認証コードを盗む型で、アカウント乗っ取りの入口になる
         return "credential_theft"
+    if any(squash(word) in squashed for word in DELIVERY_WORDS):
+        return "delivery_scam"
+    if any(squash(word) in squashed for word in BANK_WORDS + GOV_WORDS):
+        return "credential_theft"
+    if any(squash(word) in squashed for word in INVESTMENT_WORDS):
+        return "investment_scam"
+    if any(squash(word) in squashed for word in JOB_WORDS):
+        return "job_scam"
+    if any(squash(word) in squashed for word in ADULT_WORDS):
+        return "adult_scam"
     if any(squash(word) in squashed for word in SCAM_WORDS):
         return "scam_or_fake_shop"
-    return "phishing"
+    if any(squash(word) in squashed for word in REDIRECT_WORDS):
+        return "redirector"
+    if detect_brand(f"{parts.hostname} {parts.path} {title} {target}"):
+        # 💡 ブランド名を含むものはなりすましログイン型として分類する
+        return "brand_impersonation"
+    return "generic_phishing"
 
 
 # 💡 サブドメイン名の付け方パターンを分類する

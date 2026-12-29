@@ -456,6 +456,25 @@ padding:.55rem 1.2rem;font-weight:700;cursor:pointer;font-size:.95rem}
 .empty,.muted{color:var(--muted)}footer{border-top:1px solid var(--border);color:var(--muted);
 padding:1.5rem 1rem;max-width:1180px;margin:auto;font-size:.9rem}
 @media(max-width:640px){.bar-row{grid-template-columns:minmax(90px,1fr) 1.4fr auto}}
+/* ui-v2 */
+:root{{--accent:#38bdf8;--accent2:#818cf8}}
+body{{background:radial-gradient(1200px 600px at 80% -10%,#1e3a5f 0,transparent 60%),radial-gradient(900px 500px at -10% 20%,#312e5f 0,transparent 55%),#0b1220}}
+header{{position:sticky;top:0;z-index:50;backdrop-filter:blur(12px);background:rgba(11,18,32,.82)}}
+nav a{{padding:6px 10px;border-radius:999px;transition:.15s}}
+nav a:hover{{background:rgba(56,189,248,.16);color:#e0f2fe}}
+section,.card,.kpi{{border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.35)}}
+.kpi{{transition:transform .15s,border-color .15s}}
+.kpi:hover{{transform:translateY(-3px);border-color:var(--accent)}}
+h1{{background:linear-gradient(90deg,#e0f2fe,#38bdf8,#818cf8);-webkit-background-clip:text;background-clip:text;color:transparent}}
+h2{{border-left:4px solid var(--accent);padding-left:10px}}
+table{{border-radius:12px;overflow:hidden}}
+tbody tr{{transition:background .12s}}
+tbody tr:hover{{background:rgba(56,189,248,.08)}}
+input,select,button{{border-radius:10px}}
+button{{background:linear-gradient(90deg,#0284c7,#6366f1);border:0;color:#fff;font-weight:700;cursor:pointer}}
+button:hover{{filter:brightness(1.15)}}
+a{{color:#7dd3fc}}
+@media(max-width:640px){{.kpi{{padding:12px}}h1{{font-size:1.6rem}}table{{font-size:.82rem}}}}
 </style>
 </head>
 <body>

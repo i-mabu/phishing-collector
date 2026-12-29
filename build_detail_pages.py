@@ -77,7 +77,15 @@ def page(title: str, body: str, generated_at: str, depth: int = 2) -> str:
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{html.escape(title)} — 🎣 Phishing Collector</title>
-<style>{CSS}</style></head><body>
+<style>{CSS}/* ui-v2 */
+body{{background:radial-gradient(1000px 500px at 85% -10%,#1e3a5f 0,transparent 60%),#0b1220}}
+header{{position:sticky;top:0;z-index:50;backdrop-filter:blur(12px);background:rgba(11,18,32,.85)}}
+section,.card,.kpi{{border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.35)}}
+.kpi:hover{{transform:translateY(-3px);border-color:#38bdf8}}
+h1{{background:linear-gradient(90deg,#e0f2fe,#38bdf8,#818cf8);-webkit-background-clip:text;background-clip:text;color:transparent}}
+tbody tr:hover{{background:rgba(56,189,248,.08)}}
+a{{color:#7dd3fc}}
+</style></head><body>
 <header><a href="{prefix}index.html">🎣 Phishing Collector</a>
 <a href="{prefix}detail/index.html">詳細ページ一覧</a>
 <a href="{prefix}analysis.html">自己分析レポート</a>

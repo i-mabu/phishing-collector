@@ -439,7 +439,9 @@ def main() -> int:
     (detail_dir / "phone.html").write_text(phone_rendered, encoding="utf-8")
     (detail_dir / "no").mkdir(parents=True, exist_ok=True)
     (detail_dir / "no" / f"{phone_number}.html").write_text(
-        phone_rendered, encoding="utf-8")
+        page(f"[{phone_number}] 電話番号・SMS詐欺",
+             phone_body(connection, total_all), generated_at, depth=2),
+        encoding="utf-8")
     index_links.setdefault("phone", []).append(
         (f"[{phone_number}] 電話番号・SMS詐欺", "phone.html", 0))
     numbered.append((phone_number, "電話番号・SMS詐欺",

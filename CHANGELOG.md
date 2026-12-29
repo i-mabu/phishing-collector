@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-29
+
+### Fixed
+
+- Source fetch times are shown in JST, URL pattern labels are Japanese, and kit analysis gained brand-title, external-script, button, and input indicators.
+
 ## [0.10.0] - 2026-12-29
 
 ### Added

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- CIの統一（timeout・同時実行制御・最小権限・checkout資格情報の非残置）とDependabot設定の整備、.gitignoreへ `.DS_Store` を追加
+
 ## [0.12.0] - 2026-12-29
 
 ### Added

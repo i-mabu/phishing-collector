@@ -8,3 +8,4 @@ site_dist/
 release/
 deploy_local.sh
 .wrangler/
+.DS_Store

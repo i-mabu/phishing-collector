@@ -286,9 +286,10 @@ def fetch_bytes(url: str, timeout: float, headers: dict | None = None) -> bytes:
                 return body
         except urllib.error.HTTPError as error:
             last_error = error
-            if error.code == 429 or error.code >= 500:
+            # 💡 429は再試行せず即座に諦める（長いRetry-After待ちで全体が止まるため）
+            if error.code >= 500:
                 retry_after = error.headers.get("Retry-After", "")
-                wait = min(float(retry_after), 120) if retry_after.isdigit() else 5 * (attempt + 1)
+                wait = min(float(retry_after), 15) if retry_after.isdigit() else 5 * (attempt + 1)
                 if attempt < 2:
                     time.sleep(wait)
                     continue

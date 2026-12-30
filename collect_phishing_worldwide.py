@@ -405,6 +405,7 @@ def collect_urlscan(options: Options) -> tuple[int, list[Record], str]:
         ]
     fetched = 0
     records: list[Record] = []
+    stopped = ""
     for query_text in queries:
         search_after = ""
         for _ in range(options.urlscan_pages):
@@ -412,7 +413,12 @@ def collect_urlscan(options: Options) -> tuple[int, list[Record], str]:
             if search_after:
                 params["search_after"] = search_after
             url = "https://urlscan.io/api/v1/search/?" + urllib.parse.urlencode(params)
-            data = fetch_json(url, options.timeout, headers=headers or None)
+            try:
+                data = fetch_json(url, options.timeout, headers=headers or None)
+            except FeedError as error:
+                # 💡 429等では取得済み分を活かして打ち切り、全体を失敗にしない
+                stopped = str(error)
+                break
             if not isinstance(data, dict):
                 break
             results = data.get("results") or []
@@ -449,7 +455,14 @@ def collect_urlscan(options: Options) -> tuple[int, list[Record], str]:
                 break
             search_after = ",".join(str(v) for v in sort_values)
             time.sleep(2.2)
-    return fetched, records, f"直近{options.days}日・{len(queries)}系統の検索"
+        if stopped:
+            break
+    if stopped and fetched == 0:
+        raise FeedError(stopped)
+    note = f"直近{options.days}日・{len(queries)}系統の検索"
+    if stopped:
+        note += f"（途中で打ち切り: {stopped}）"
+    return fetched, records, note
 
 
 # 📌 CertStream（証明書透明性ログ）向け最小WebSocketクライアント

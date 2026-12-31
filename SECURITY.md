@@ -1,12 +1,9 @@
-# Security Policy
+# セキュリティポリシー
 
-This tool is for defensive research: it reads public threat-intelligence
-feeds and certificate-log domain names, and never visits the malicious
-URLs it collects. Please do not use its output to access, probe, or
-interact with listed sites.
+[日本語](SECURITY.md) | [English](SECURITY.en.md)
 
-Reports and CSV files contain defanged URLs. Keep them defanged when
-sharing.
+このツールは防御目的の調査用です。公開されている脅威インテリジェンスのフィードと証明書ログのドメイン名を読むだけで、収集した悪意のあるURLへアクセスすることはありません。出力を使って、掲載されたサイトへアクセス・探索・接触しないでください。
 
-If you find a vulnerability in this code, please open a GitHub issue
-without including live malicious URLs in clickable form.
+レポートとCSVファイルにはdefang済みURLが含まれます。共有時もdefangしたままにしてください。
+
+このコードに脆弱性を見つけた場合は、生きている悪意のあるURLをクリック可能な形で含めずに、GitHubイシューを作成してください。

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Made the previously English-only SECURITY Japanese-first (new Japanese `SECURITY.md`, English moved to `SECURITY.en.md`).
+
 - Documentation: made the Japanese README primary (`README.md`) and moved the English version to `README.en.md`, updating the language-switch links.
 
 ## [0.12.0] - 2026-12-29

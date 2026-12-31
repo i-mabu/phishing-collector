@@ -21,6 +21,6 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - name: Compile
-        run: python -m py_compile collect_pages_dev_abuse.py collect_phishing_worldwide.py
+        run: python -m py_compile collect_pages_dev_abuse.py collect_phishing_worldwide.py worldwide_core.py worldwide_feeds.py worldwide_store.py worldwide_report.py build_site.py build_site_template.py
       - name: Unit tests
         run: python -m unittest discover -s tests -v

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- 構成最適化: 巨大化した `collect_phishing_worldwide.py`（約42KB）を `worldwide_core` / `worldwide_feeds` / `worldwide_store` / `worldwide_report` へ分割し、本体は従来の名前の再公開とCLIだけにした。あわせて `build_site.py`（約46KB）のHTMLテンプレートを `build_site_template.py` へ分けた。テスト29件通過、両CLIの起動確認済み。
+
 - Made the previously English-only SECURITY Japanese-first (new Japanese `SECURITY.md`, English moved to `SECURITY.en.md`).
 
 - Documentation: made the Japanese README primary (`README.md`) and moved the English version to `README.en.md`, updating the language-switch links.
